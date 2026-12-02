@@ -47,9 +47,79 @@ export class Synth {
     this.wet.connect(verb).connect(comp);
     comp.connect(this.out);
     this.out.connect(ctx.destination);
-    this.stream = ctx.createMediaStreamDestination();
-    this.out.connect(this.stream);
+    // OfflineAudioContext (render de la biblioteca) no tiene MediaStreamDestination
+    if (ctx.createMediaStreamDestination) {
+      this.stream = ctx.createMediaStreamDestination();
+      this.out.connect(this.stream);
+    }
     this.voices = new Set();
+  }
+
+  noise() {
+    if (!this._noise) {
+      const len = this.ctx.sampleRate;
+      this._noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this._noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return this._noise;
+  }
+
+  /** Piano sencillo: triángulo + armónico con caída exponencial. */
+  piano(midi, t, dur = 1, gain = 0.12) {
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    const tail = Math.min(4, dur + 1.2);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(gain * 0.35, t + 0.4);
+    g.gain.setTargetAtTime(0.0001, t + dur, 0.25);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(5200, t);
+    f.frequency.exponentialRampToValueAtTime(1400, t + tail);
+    for (const [mult, type, amp] of [[1, 'triangle', 1], [2, 'sine', 0.35], [3, 'sine', 0.12]]) {
+      const o = ctx.createOscillator();
+      const a = ctx.createGain();
+      o.type = type;
+      o.frequency.value = midiToHz(midi) * mult;
+      a.gain.value = amp;
+      o.connect(a).connect(f);
+      o.start(t);
+      o.stop(t + tail);
+      this.track(o);
+    }
+    f.connect(g);
+    this.send(g, 0.6);
+  }
+
+  /** Percusión sintetizada: kick, snare, hat, rim. */
+  drum(kind, t, gain = 1) {
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    if (kind === 'kick') {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+      g.gain.setValueAtTime(0.55 * gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      o.connect(g);
+      o.start(t); o.stop(t + 0.4);
+      this.track(o);
+      this.send(g, 0);
+      return;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise();
+    const f = ctx.createBiquadFilter();
+    const len = { snare: 0.18, hat: 0.05, open: 0.25, rim: 0.04 }[kind] || 0.1;
+    f.type = kind === 'snare' || kind === 'rim' ? 'bandpass' : 'highpass';
+    f.frequency.value = { snare: 1800, hat: 8000, open: 7000, rim: 2600 }[kind] || 3000;
+    g.gain.setValueAtTime((kind === 'snare' ? 0.35 : kind === 'rim' ? 0.3 : 0.12) * gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g);
+    src.start(t, Math.random() * 0.5, len + 0.02);
+    this.send(g, kind === 'snare' ? 0.3 : 0.1);
   }
 
   send(node, wet = 1) {

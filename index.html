@@ -38,8 +38,13 @@
     <!-- MÚSICA → PINTURA -->
     <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" class="panel">
       <div class="controls">
+        <section class="library" aria-labelledby="music-lib-title">
+          <h2 id="music-lib-title">1 · Elige una pieza de la biblioteca</h2>
+          <p class="hint small">Se interpretan aquí mismo, sin descargar nada: clásicas de dominio público y temas originales de varios géneros.</p>
+          <div id="music-library" class="lib-list"></div>
+        </section>
         <label class="drop">
-          <span>1 · Elige una canción (MP3, WAV, M4A…)</span>
+          <span>…o sube tu propia canción (MP3, WAV, M4A…)</span>
           <input id="music-file" type="file" accept="audio/*" />
         </label>
         <label class="field">
@@ -70,8 +75,13 @@
     <!-- PINTURA → MÚSICA -->
     <section id="panel-paint" role="tabpanel" aria-labelledby="tab-paint" class="panel" hidden>
       <div class="controls">
+        <section class="library" aria-labelledby="paint-lib-title">
+          <h2 id="paint-lib-title">1 · Elige una obra</h2>
+          <p class="hint small">Obras de dominio público desde Wikimedia Commons.</p>
+          <div id="paint-library" class="gallery"></div>
+        </section>
         <label class="drop">
-          <span>1 · Sube un cuadro, una foto o una escena</span>
+          <span>…o sube un cuadro, una foto o una escena</span>
           <input id="paint-file" type="file" accept="image/*" />
         </label>
         <label class="field">

@@ -13,6 +13,18 @@ export function loadImage(file) {
   });
 }
 
+/** Carga una imagen remota con CORS (necesario para analizarla y grabarla). */
+export function loadImageUrl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('No se pudo descargar la obra. ¿Hay conexión?'));
+    img.src = url;
+  });
+}
+
 /** Reescala a máx. `max` px y devuelve base64 JPEG (para enviar a Claude). */
 export function imageToBase64(img, max = 1568) {
   const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -95,9 +107,12 @@ export function analyzePainting(img) {
   const top = [...cells].sort((a, b) => b.score - a.score).slice(0, 5)
     .sort((a, b) => a.r - b.r || a.q - b.q); // orden de lectura
 
-  const mode = meanL < 0.45 ? 'minor' : 'major';
-  const tonic = (Math.round(hue / 30) * 7) % 12; // matiz → círculo de quintas
-  const tempo = Math.round(56 + edgeDensity * 70 + meanS * 20);
+  // En imágenes casi sin color (grabados, fotos en blanco y negro) el matiz no significa nada:
+  // se leen como sobrias (modo menor, Re) y el detalle de línea no acelera tanto el pulso.
+  const mono = meanS < 0.12;
+  const mode = mono ? (meanL > 0.75 ? 'major' : 'minor') : meanL < 0.45 ? 'minor' : 'major';
+  const tonic = mono ? 2 : (Math.round(hue / 30) * 7) % 12; // matiz → círculo de quintas
+  const tempo = Math.round(mono ? 54 + edgeDensity * 30 : 56 + edgeDensity * 60 + meanS * 25);
   const deg = mode === 'major' ? MAJOR_DEG : MINOR_DEG;
   const flats = useFlats(tonic, mode);
   const keyName = `${noteName(tonic, flats)} ${mode === 'major' ? 'mayor' : 'menor'}`;

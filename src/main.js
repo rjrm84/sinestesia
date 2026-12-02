@@ -1,7 +1,9 @@
 import { analyzeBuffer, LiveAnalyzer } from './audio/features.js';
 import { Painter, STYLE_NAMES } from './paint/painter.js';
 import { heuristicDirection } from './paint/direction.js';
-import { loadImage, imageToBase64, analyzePainting } from './compose/image.js';
+import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compose/image.js';
+import { MUSIC, renderPiece } from './library/music.js';
+import { PAINTINGS } from './library/paintings.js';
 import { Synth } from './compose/synth.js';
 import { Tour } from './compose/tour.js';
 import { Recorder } from './recorder.js';
@@ -119,18 +121,53 @@ const M_BUTTONS = ['music-paint', 'music-record'];
 $('music-file').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  markSelected('music-library', null);
+  $('music-title').value = '';
+  useMusicFile(f);
+});
+
+function useMusicFile(f, title) {
   stopMusic();
   music.gen++; // invalida análisis o cierres en curso del archivo anterior
   music.file = f; music.summary = null; music.direction = null;
   if (mAudio.src) URL.revokeObjectURL(mAudio.src);
   mAudio.src = URL.createObjectURL(f);
   mAudio.hidden = false;
-  if (!$('music-title').value) $('music-title').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+  $('music-title').value = title || $('music-title').value || f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
   $('music-analyze').disabled = false;
   setBusy(M_BUTTONS, true);
   $('music-reading').hidden = true;
-  status(`Canción cargada: ${f.name}`);
-});
+  status(`Canción lista: ${title || f.name}. Pulsa «Escuchar e interpretar».`);
+}
+
+function markSelected(containerId, btn) {
+  $(containerId).querySelectorAll('[aria-pressed]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+}
+
+// Biblioteca musical generada en el navegador
+for (const piece of MUSIC) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'lib-item';
+  b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = `<span class="genre">${esc(piece.genre)}</span><span class="t">${esc(piece.title)}</span><span class="a">${esc(piece.author)}</span>`;
+  b.addEventListener('click', async () => {
+    if (music.raf || music.busy) return;
+    markSelected('music-library', b);
+    $('music-library').setAttribute('aria-busy', 'true');
+    status(`Interpretando «${piece.title}»…`, 'busy');
+    try {
+      const file = await renderPiece(piece);
+      const title = piece.author.startsWith('Original') ? `${piece.title} (${piece.genre}, original)` : `${piece.title} — ${piece.author}`;
+      useMusicFile(file, title);
+    } catch (err) {
+      status(`No pude generar la pieza: ${describeError(err)}`, 'error');
+    } finally {
+      $('music-library').removeAttribute('aria-busy');
+    }
+  });
+  $('music-library').append(b);
+}
 
 $('music-analyze').addEventListener('click', async () => {
   const gen = music.gen;
@@ -293,15 +330,36 @@ const paint = { gen: 0, img: null, comp: null, synth: null, tour: null, rec: nul
 const pCanvas = $('paint-canvas');
 const P_BUTTONS = ['paint-play', 'paint-record'];
 
-$('paint-file').addEventListener('change', async (e) => {
+$('paint-file').addEventListener('change', (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  markSelected('paint-library', null);
+  $('paint-hint').value = '';
+  usePainting(() => loadImage(f), f.name);
+});
+
+for (const art of PAINTINGS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'art';
+  b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = `<img src="${esc(art.thumb)}" alt="" loading="lazy" crossorigin="anonymous" /><span>${esc(art.title)}<br><em>${esc(art.author)}</em></span>`;
+  b.addEventListener('click', () => {
+    markSelected('paint-library', b);
+    $('paint-hint').value = art.hint;
+    usePainting(() => loadImageUrl(art.src), `${art.title} (${art.author})`);
+  });
+  $('paint-library').append(b);
+}
+
+async function usePainting(load, name) {
   stopPaint();
   const gen = ++paint.gen;
   setBusy([...P_BUTTONS, 'paint-analyze'], true);
+  status(`Cargando ${name}…`, 'busy');
   try {
-    const img = await loadImage(f);
-    if (gen !== paint.gen) { URL.revokeObjectURL(img.dataset.url); return; }
+    const img = await load();
+    if (gen !== paint.gen) { if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); return; }
     if (paint.img?.dataset.url) URL.revokeObjectURL(paint.img.dataset.url);
     paint.img = img;
     paint.comp = null;
@@ -309,13 +367,13 @@ $('paint-file').addEventListener('change', async (e) => {
     drawStill();
     $('paint-analyze').disabled = false;
     $('paint-reading').hidden = $('paint-scenes').hidden = true;
-    pCanvas.setAttribute('aria-label', `Cuadro subido: ${f.name}`);
+    pCanvas.setAttribute('aria-label', `Cuadro: ${name}`);
     $('paint-desc').textContent = 'Cuadro cargado. Pulsa «Leer el cuadro» para obtener su descripción y su música.';
-    status(`Imagen cargada: ${f.name}`);
+    status(`Obra lista: ${name}. Pulsa «Leer el cuadro».`);
   } catch (err) {
-    status(describeError(err), 'error');
+    if (gen === paint.gen) status(describeError(err), 'error');
   }
-});
+}
 
 function drawStill() {
   const g = pCanvas.getContext('2d');

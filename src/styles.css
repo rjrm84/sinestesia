@@ -119,3 +119,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
 .foot a { color: var(--gold); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Bibliotecas */
+.library h2 { font-size: 20px; margin-bottom: 2px; }
+.lib-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; padding-right: 4px; margin-top: 8px; }
+.lib-item { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 8px 12px; background: #120f0c; }
+.lib-item .genre { grid-row: span 2; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--gold); min-width: 92px; text-align: center; }
+.lib-item .t { font-weight: 600; }
+.lib-item .a { font-size: 12px; color: var(--muted); }
+.lib-item[aria-pressed=true], .art[aria-pressed=true] { border-color: var(--gold); background: rgba(217, 169, 91, 0.12); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; margin-top: 8px; padding: 2px; }
+.art { padding: 0; min-height: 0; display: flex; flex-direction: column; background: #120f0c; overflow: hidden; }
+.art img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #241d17; }
+.art span { font-size: 11px; line-height: 1.25; padding: 6px; text-align: left; }
