@@ -157,6 +157,7 @@ export function analyzePainting(img) {
 
   return {
     title: 'Lectura intuitiva',
+    heuristic: true,
     movement,
     reading: `Predomina un matiz de ${Math.round(hue)}°, luz media ${(meanL * 100).toFixed(0)}% y saturación ${(meanS * 100).toFixed(0)}%. ` +
       `Eso sugiere ${keyName} a ${tempo} BPM.`,

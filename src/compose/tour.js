@@ -3,9 +3,9 @@
 // se renderiza sin tiempo real y luego se reproduce sincronizada con la cámara.
 
 import { drawCaption } from '../paint/painter.js';
-import { compose, emotionFromText, EMOTIONS } from './emotion.js';
+import { compose, emotionFromText, EMOTIONS, chordName } from './emotion.js';
 import { renderScore } from '../audio/render.js';
-import { movementFromText } from './movements.js';
+import { movementFromText, MOVEMENTS } from './movements.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -38,14 +38,30 @@ export function scoreForPainting(comp) {
   const scenes = comp.scenes.map((s) => ({ ...s, emotionId: emotionFromText(s.emotion || '') || emotionFromText(s.mood || '') || fallback }));
   // Emoción dominante: la de la escena más intensa
   const main = scenes.reduce((a, b) => ((b.intensity ?? 0.5) > (a.intensity ?? 0.5) ? b : a), scenes[0]).emotionId;
+  const movement = comp.movement && movementFromText(comp.movement);
+  const M = MOVEMENTS[movement];
+  const meter = M?.meter || 4;
+  // Sin IA, la armonía la pone la época del cuadro (no una progresión genérica):
+  // cada escena toma la progresión del movimiento rotada, para que avance sin repetirse
+  if (comp.heuristic && M) {
+    const prog = M.progs[minor ? 'minor' : 'major'];
+    const flats = [5, 10, 3, 8, 1, 6].includes(tonic);
+    scenes.forEach((sc, si) => {
+      const n = Math.max(2, Math.min(4, prog.length));
+      sc.chords = Array.from({ length: n }, (_, k) => chordName(tonic, prog[(si * 2 + k) % prog.length], flats));
+    });
+  }
+  let h = 0;
+  for (const ch of String(comp.title || '') + (comp.scenes[0]?.description || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const sections = [];
   const owner = []; // índice de escena de cada sección (-1 = introducción)
   const first = scenes[0]?.chords?.[0] || (minor ? 'Am' : 'C');
-  sections.push({ chordName: first, beats: 4, level: 0.15, emotion: scenes[0]?.emotionId }); owner.push(-1);
+  sections.push({ chordName: first, beats: meter, level: 0.15, emotion: scenes[0]?.emotionId }); owner.push(-1);
+  sections.push({ chordName: first, beats: meter, level: 0.18, emotion: scenes[0]?.emotionId }); owner.push(-1); // apertura de época
   scenes.forEach((s, si) => {
     const chords = s.chords?.length ? s.chords : [first];
-    const total = Math.max(8, Math.min(32, s.beats || 16));
-    const per = Math.max(2, Math.round(total / chords.length));
+    const total = Math.max(meter * 2, Math.min(meter * 8, s.beats || meter * 4));
+    const per = Math.max(meter, Math.round(total / chords.length / meter) * meter); // acordes que respetan el compás
     chords.forEach((c, ci) => {
       // dentro de la escena el nivel crece un poco: cada escena respira
       const lvl = Math.max(0.12, Math.min(1, (s.intensity ?? 0.5) * (0.85 + 0.3 * (ci / Math.max(1, chords.length - 1)))));
@@ -53,20 +69,19 @@ export function scoreForPainting(comp) {
       owner.push(si);
     });
   });
-  const tempo = Math.max(48, Math.min(160, comp.tempo || 72));
+  const tempo = Math.max(48, Math.min(160, Math.round((comp.tempo || 72) * (comp.heuristic && M ? M.tempo : 1))));
   const maxBeats = (140 / (60 / tempo)) - 8;
   const totalBeats = sections.reduce((a, s) => a + s.beats, 0);
   if (totalBeats > maxBeats) { const k = maxBeats / totalBeats; sections.forEach((s) => { s.beats = Math.max(2, Math.floor(s.beats * k)); }); }
   // La tonalidad (de Claude o del análisis) manda sobre el modo de la emoción
-  const movement = comp.movement && movementFromText(comp.movement);
-  const score = compose({ emotion: main, sections, tempo, tonic, movement, mode: minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico', seed: comp.scenes.length * 31 + tempo });
+  const score = compose({ emotion: main, sections, tempo, tonic, movement, mode: minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico', seed: (h % 9973) + tempo });
   // Tiempos de cada escena (para la cámara)
   const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
   score.timeline.forEach((sec, k) => {
     const si = owner[k];
     if (si >= 0) { sceneTimes[si].t0 = Math.min(sceneTimes[si].t0, sec.t); sceneTimes[si].t1 = Math.max(sceneTimes[si].t1, sec.t + sec.dur); }
   });
-  return { score, scenes, sceneTimes, introEnd: score.timeline[1]?.t ?? 2, main, movement };
+  return { score, scenes, sceneTimes, introEnd: score.timeline[2]?.t ?? 2, main, movement };
 }
 
 export class Tour {

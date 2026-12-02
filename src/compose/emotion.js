@@ -230,7 +230,8 @@ export function emotionSections(id, { intensity = 0.8, seconds = 48, seed = 1, m
   const e = EMOTIONS[id];
   const M = MOVEMENTS[movement];
   const tempo = Math.round((e.tempo[0] + (e.tempo[1] - e.tempo[0]) * intensity) * (M ? M.tempo : 1));
-  const bar = (60 / tempo) * 4;
+  const meter = M?.meter || 4;
+  const bar = (60 / tempo) * meter;
   // Exposición con la progresión principal y desarrollo con la segunda (las que la tarjeta explica)
   const [progA, progB] = progressionsFor(id, movement);
   const len = progA.length;
@@ -242,7 +243,7 @@ export function emotionSections(id, { intensity = 0.8, seconds = 48, seed = 1, m
     const x = b / (bars - 1);
     let level = arc(x) * (0.55 + 0.45 * intensity);
     if (b < 2) level = Math.min(level, 0.22); // introducción íntima
-    sections.push({ chord: (b < half ? progA : progB)[b % len], beats: 4, level: Math.max(0.08, Math.min(1, level)), shift: e.modulate && !M && x > 0.66 ? 2 : 0 });
+    sections.push({ chord: (b < half ? progA : progB)[b % len], beats: meter, level: Math.max(0.08, Math.min(1, level)), shift: e.modulate && !M && x > 0.66 ? 2 : 0 });
   }
   return { tempo, sections };
 }
@@ -386,11 +387,46 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       }
     }
 
+    // 3b) Apertura de época (primeras dos secciones): el oído viaja antes de que entre la orquesta
+    if (M && i < 2) {
+      const sc = scaleMidis(tn + shift, melMode, 60, 84);
+      const at = (k) => sc[Math.max(0, Math.min(sc.length - 1, k))];
+      const mid = Math.floor(sc.length / 2);
+      const intro = M.intro;
+      if (intro === 'chant') { // canto llano: voz sola, por grados, melisma alrededor de la final
+        [0, 1, 2, 1, 2, 3, 2, 1].forEach((d, k) => N('voices', at(mid - 3 + d), t + k * (dur / 8), (dur / 8) * 1.1, 0.55));
+      } else if (intro === 'consort' && i === 0) { // laúd arpegiado + flauta dulce
+        voicing.forEach((m, k) => N('lute', m, t + k * 0.12, dur * 0.8, 0.55));
+        [0, 2, 4, 3].forEach((d, k) => N('recorder', at(mid + d), t + dur * 0.5 + k * (dur / 8), dur / 8, 0.45));
+      } else if (intro === 'ritornello') { // clave y cuerdas al unísono: motor barroco
+        for (let k = 0; k < sec.beats * 4; k++) N(k % 2 ? 'harpsichord' : 'strings', at(mid + [0, 2, 4, 2, 0, -1, 0, 4][k % 8]), t + (k * beat) / 4, (beat / 4) * 0.9, 0.55);
+      } else if (intro === 'fanfare' && i === 0) { // acordes de llamada clásicos
+        [0, 0.5, 1].forEach((o) => voicing.forEach((m) => N('horn', m, t + o * beat, beat * 0.4, 0.7, { accent: true })));
+      } else if (intro === 'horncall' && i === 0) { // llamada de trompa romántica: quinta y sexta que se abren
+        [0, 7, 9, 7].forEach((iv, k) => N('horn', 55 + root + iv, t + k * beat * 0.75, beat * (k === 3 ? 2 : 0.75), 0.75));
+      } else if (intro === 'glissando' && i === 0) { // glissando de arpa impresionista
+        sc.slice(0, 14).forEach((m, k) => N('harp', m, t + k * 0.05, 2.5, 0.5));
+      } else if (intro === 'cluster' && i === 0) { // golpe disonante del siglo XX
+        [0, 1, 6, 11].forEach((iv) => N(movement === 'cubismo' ? 'marimba' : 'tremolo', 48 + root + iv, t, beat * 2, 0.75, { accent: true }));
+      } else if (intro === 'musicbox') { // caja de música que gira sola
+        [0, 4, 2, 5, 3, 6].forEach((d, k) => N('musicbox', at(mid + d), t + k * (dur / 6), dur / 6, 0.5));
+      } else if (intro === 'shakuhachi' && i === 0) { // flauta zen sola, notas largas
+        [0, 1, 3, 2].forEach((d, k) => N('shakuhachi', at(mid + d), t + k * (dur / 4), (dur / 4) * 1.1, 0.6));
+      } else if (intro === 'drumfill' && i === 1) {
+        [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75].forEach((o, k) => H(k < 6 ? 'tom' : 'snare', t + o * beat, 0.6 + k * 0.03));
+      } else if (intro === 'pulse') { // pulso de marimba en corcheas desde el principio
+        for (let k = 0; k < sec.beats * 2; k++) N('marimba', voicing[k % 2 ? 1 : 0] + 12, t + (k * beat) / 2, beat * 0.4, 0.5);
+      }
+    }
+
     // 4) Melodía: motivo con los intervalos firma; notas del acorde en tiempos fuertes
     if (i >= 2 && i < sections.length - 1) {
       const scale = scaleMidis(tn + shift, melMode, 62, 86);
       const chordPcs = intervals.map((iv) => (root + iv) % 12);
-      const rhythm = e.rhythms[(i >> 1) % e.rhythms.length];
+      const pool = M?.rhythms || e.rhythms;
+      let rhythm = pool[(i >> 1) % pool.length];
+      const rsum = rhythm.reduce((a, b) => a + b, 0);
+      if (Math.abs(rsum - sec.beats) > 0.01) rhythm = rhythm.map((d) => (d * sec.beats) / rsum);
       const lead2 = role(e, 'lead2');
       const leadInst = L > 0.7 && lead2 !== 'choir' && !M ? lead2 : role(e, 'lead');
       let tt = t;
