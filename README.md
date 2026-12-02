@@ -1,0 +1,72 @@
+# Sinestesia
+
+**La música pinta. Los cuadros suenan.**
+
+Sinestesia es una PWA que traduce entre sonido e imagen:
+
+| Modo | Entrada | Qué hace | Salida |
+|---|---|---|---|
+| **Música → Pintura** | Cualquier canción (MP3, WAV, M4A…) | Analiza tonalidad, tempo, energía, brillo y emoción. Claude decide qué pintaría y por qué. Después la canción pinta el cuadro en tiempo real, pincelada a pincelada. | Video de la canción pintando el cuadro y el cuadro firmado en PNG |
+| **Pintura → Música** | Un cuadro, foto o escena | Claude (visión) lee la obra, la divide en escenas y compone tempo, tonalidad y acordes para cada una. La cámara recorre el cuadro mientras suena la música. | Video del recorrido con música |
+| **En vivo** | Micrófono | Lo que suena en la sala pinta el lienzo al instante | Video y PNG |
+
+Ejemplos: *Claro de luna* de Debussy pinta un nocturno con agua y niebla. *Melencolia I* de Durero suena como una pieza lenta en menor que pasa del ángel al poliedro, a la escalera y al cometa.
+
+Los videos se exportan en **16:9, 9:16 (Reels/TikTok/Shorts) o 1:1**.
+
+## Cómo funciona
+
+```
+Música → Pintura
+  audio ─► FFT / croma / onsets ─► resumen (tonalidad, BPM, curvas, emoción)
+        └─► Claude: dirección de arte (paleta, estilo, elementos, subtítulos)
+        └─► escena base invisible ─► pinceladas guiadas por energía, graves, brillo y nota dominante
+        └─► MediaRecorder (lienzo + audio) ─► MP4/WebM
+
+Pintura → Música
+  imagen ─► Claude visión: escenas {bbox, acordes, pulsos, intensidad} + tempo y tonalidad
+        └─► sintetizador Web Audio (pad, bajo, arpegio y campanas que "leen" la luz de la escena)
+        └─► cámara Ken Burns escena por escena ─► MediaRecorder ─► video
+```
+
+**Sin clave de IA también funciona**: usa sinestesia clásica (tonalidad → color, al estilo de Scriabin) y una lectura de color, luz y bordes del cuadro. Con una clave de Claude, la interpretación es mucho más rica: reconoce las obras, su contexto y su iconografía.
+
+## Uso
+
+```bash
+npm install
+npm run dev
+```
+
+Abre `http://localhost:5173`. Para la IA, pulsa **IA · Ajustes** y pega tu clave de la API de Anthropic. Por defecto la clave vive solo en la pestaña; con «Recordar» se guarda en este dispositivo. Siempre se envía directamente a `api.anthropic.com`. Modelo por defecto: `claude-opus-5-5`.
+
+> **Seguridad:** la clave se usa desde el navegador. Usa una clave dedicada con límite de gasto. Para un despliegue público con usuarios, conviene pasar las llamadas por un pequeño proxy con cuotas (ver hoja de ruta). La versión de producción incluye una CSP que solo permite conexiones a la API de Anthropic.
+
+## Despliegue
+
+Cada push a `main` compila y publica en **GitHub Pages** (`.github/workflows/deploy.yml`). En el repositorio, ve a *Settings → Pages → Source: GitHub Actions*.
+
+## Estructura
+
+```
+src/
+  audio/features.js    FFT, croma por picos, tonalidad (Krumhansl), tempo, emoción, análisis en vivo
+  paint/painter.js     pintor generativo (estilos: impresionista, expresionista, acuarela, puntillista, abstracto, nocturno)
+  paint/scene.js       escena base: luna, sol, agua, montañas, ciudad, figura, niebla…
+  paint/direction.js   dirección de arte sin IA
+  compose/image.js     lectura de un cuadro sin IA (color, luz, bordes, regiones)
+  compose/synth.js     sintetizador y parser de acordes
+  compose/tour.js      recorrido de cámara sincronizado con la música
+  ai/claude.js         Claude: interpretMusic() y readPainting() con salidas JSON estructuradas
+  recorder.js          grabación de video (MP4 si el navegador puede, si no WebM)
+public/                manifest, service worker (offline) e iconos
+docs/IDEAS.md          15 ideas del nicho, modelo de negocio y hoja de ruta
+```
+
+## Ideas y hoja de ruta
+
+Ver [docs/IDEAS.md](docs/IDEAS.md): portadas y loops para músicos, cuadros "para escuchar" para personas ciegas, el "teléfono descompuesto" música → pintura → música, juego educativo, diario sinestésico, cámara sinestésica y más.
+
+## Licencia
+
+MIT. Usa solo audio e imágenes sobre los que tengas derechos. Las obras de Debussy y Durero son de dominio público, pero muchas grabaciones y fotografías de ellas no lo son.

@@ -1,0 +1,188 @@
+// Integración con Claude: interpreta la música (→ dirección de arte) y lee cuadros (→ composición).
+// La clave la pone el propio usuario y se guarda solo en su navegador.
+
+import Anthropic from '@anthropic-ai/sdk';
+import { ELEMENTS } from '../paint/scene.js';
+import { STYLE_NAMES } from '../paint/painter.js';
+
+const KEY = 'sinestesia.apiKey';
+const MODEL = 'sinestesia.model';
+export const MODELS = [
+  ['claude-opus-5-5', 'Claude Opus 5.5 (recomendado)'],
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5'],
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 (económico)'],
+];
+
+const store = {
+  get(k, area = localStorage) { try { return area.getItem(k) || ''; } catch { return ''; } },
+  set(k, v, area = localStorage) { try { v ? area.setItem(k, v) : area.removeItem(k); } catch { /* modo privado */ } },
+};
+export const settings = {
+  // Por defecto la clave vive solo en la pestaña (sessionStorage); "recordar" la pasa a localStorage.
+  get apiKey() { return store.get(KEY, sessionStorage) || store.get(KEY); },
+  get remember() { return !!store.get(KEY); },
+  setApiKey(v, remember) {
+    const key = String(v || '').trim();
+    store.set(KEY, remember ? key : '');
+    store.set(KEY, remember ? '' : key, sessionStorage);
+  },
+  get model() { return store.get(MODEL) || MODELS[0][0]; },
+  set model(v) { store.set(MODEL, v); },
+  get hasKey() { return !!this.apiKey; },
+};
+
+function client() {
+  return new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
+}
+
+const HEX = { type: 'string', description: 'Color hexadecimal #rrggbb' };
+
+const DIRECTION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'feeling', 'interpretation', 'style', 'palette', 'horizon', 'elements', 'turbulence', 'captions'],
+  properties: {
+    title: { type: 'string', description: 'Título poético del cuadro' },
+    feeling: { type: 'string', description: 'La emoción central en 2-4 palabras' },
+    interpretation: { type: 'string', description: 'Qué siente la IA al escuchar y por qué pinta esto (3-5 frases, primera persona)' },
+    style: { type: 'string', enum: STYLE_NAMES },
+    palette: {
+      type: 'array', items: HEX,
+      description: 'Exactamente 5 colores. Orden: cielo alto, cielo bajo, suelo, profundidad/sombra, luz/acento',
+    },
+    horizon: { type: 'number', description: 'Altura del horizonte 0.25..0.85 (proporción desde arriba)' },
+    elements: { type: 'array', items: { type: 'string', enum: ELEMENTS }, description: '2 a 6 elementos de la escena' },
+    turbulence: { type: 'number', description: '0 (calma) a 1 (tormenta): movimiento de las pinceladas' },
+    captions: {
+      type: 'array',
+      description: '4 a 7 frases breves que aparecen mientras se pinta, en orden temporal',
+      items: {
+        type: 'object', additionalProperties: false, required: ['at', 'text'],
+        properties: { at: { type: 'number', description: 'Momento 0..1 de la canción' }, text: { type: 'string' } },
+      },
+    },
+  },
+};
+
+const COMPOSITION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'reading', 'tempo', 'key', 'mode', 'instrument', 'scenes'],
+  properties: {
+    title: { type: 'string', description: 'Título de la pieza musical' },
+    reading: { type: 'string', description: 'Lectura del cuadro y por qué suena así (3-6 frases, primera persona)' },
+    tempo: { type: 'integer', description: 'BPM entre 40 y 160' },
+    key: { type: 'string', description: 'Tonalidad, p. ej. "Re menor"' },
+    mode: { type: 'string', enum: ['major', 'minor'] },
+    instrument: { type: 'string', enum: ['pad', 'piano', 'organo'] },
+    scenes: {
+      type: 'array',
+      description: '4 a 7 escenas en el orden en que la mirada debe recorrer el cuadro',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['name', 'description', 'bbox', 'mood', 'chords', 'beats', 'intensity', 'brightness'],
+        properties: {
+          name: { type: 'string' },
+          description: { type: 'string', description: 'Una frase breve que se mostrará como subtítulo' },
+          bbox: {
+            type: 'object', additionalProperties: false, required: ['x', 'y', 'w', 'h'],
+            description: 'Región normalizada 0..1 (x,y esquina superior izquierda)',
+            properties: { x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' } },
+          },
+          mood: { type: 'string' },
+          chords: { type: 'array', items: { type: 'string' }, description: '2 a 6 acordes en cifrado americano: C, Am, Fmaj7, G7, Dm7, Bdim, Esus4, Cadd9' },
+          beats: { type: 'integer', description: 'Duración en pulsos (8 a 32)' },
+          intensity: { type: 'number', description: '0..1' },
+          brightness: { type: 'number', description: '0..1' },
+        },
+      },
+    },
+  },
+};
+
+async function ask(content, schema, system) {
+  const model = settings.model;
+  const params = {
+    model,
+    max_tokens: 16000,
+    system,
+    messages: [{ role: 'user', content }],
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+  };
+  let res;
+  if (model === 'claude-haiku-5-5') {
+    res = await client().messages.create(params);
+  } else {
+    // Si un clasificador de seguridad rechaza la petición, el servidor reintenta con otro modelo
+    res = await client().beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+  }
+  if (res.stop_reason === 'refusal') throw new Error('Claude prefirió no responder a esta petición.');
+  if (res.stop_reason === 'max_tokens') throw new Error('La respuesta de Claude se cortó; inténtalo de nuevo.');
+  const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return JSON.parse(text);
+}
+
+export function describeError(err) {
+  let msg;
+  if (err instanceof Anthropic.AuthenticationError) msg = 'La clave API no es válida.';
+  else if (err instanceof Anthropic.RateLimitError) msg = 'Límite de uso alcanzado; espera un momento.';
+  else if (err instanceof Anthropic.APIConnectionError) msg = 'Sin conexión con la API de Claude.';
+  else if (err instanceof Anthropic.APIError) msg = `Error de la API (${err.status ?? '?'}): ${err.message}`;
+  else msg = err?.message || String(err);
+  return msg.replace(/sk-ant-[\w-]+/g, 'sk-ant-…'); // nunca mostrar la clave en pantalla
+}
+
+const PAINTER_SYSTEM =
+  'Eres una pintora con sinestesia: oyes colores y formas. Recibes el análisis acústico de una pieza ' +
+  '(tonalidad, tempo, curvas de energía y brillo, emoción estimada) y, si te lo dan, su título. ' +
+  'Si reconoces la obra, usa lo que sabes de ella y de su contexto, pero deja que los datos acústicos guíen el color y el gesto. ' +
+  'Decide qué cuadro pintarías y descríbelo con el esquema pedido. Escribe en español, con voz poética pero concreta. ' +
+  'Haz que los subtítulos sigan la curva de energía de la canción.';
+
+export async function interpretMusic(summary, title) {
+  const content = [
+    `Pieza: ${title || '(sin título, solo escucha)'}`,
+    'Análisis acústico (JSON):',
+    JSON.stringify(summary),
+  ].join('\n');
+  const dir = await ask(content, DIRECTION_SCHEMA, PAINTER_SYSTEM);
+  dir.horizon = Math.max(0.25, Math.min(0.85, Number(dir.horizon) || 0.6));
+  dir.turbulence = Math.max(0, Math.min(1, Number(dir.turbulence) || 0.5));
+  dir.palette = (dir.palette || [])
+    .filter((h) => /^#?[0-9a-f]{6}$/i.test(h))
+    .map((h) => (h.startsWith('#') ? h : `#${h}`))
+    .slice(0, 5);
+  dir.captions = (dir.captions || [])
+    .map((c) => ({ at: Math.max(0, Math.min(1, Number(c.at) || 0)), text: String(c.text) }))
+    .sort((a, b) => a.at - b.at);
+  return dir;
+}
+
+const COMPOSER_SYSTEM =
+  'Eres un compositor que lee cuadros. Miras la imagen, reconoces la obra si es conocida (por ejemplo, Melencolia I de Durero) ' +
+  'y su iconografía, y decides qué música sonaría mientras la mirada la recorre. Divide el cuadro en escenas: cada una es ' +
+  'una región concreta (bbox normalizado preciso sobre la figura u objeto), con acordes que expresen lo que ves. ' +
+  'Ordena las escenas como un relato visual. Escribe en español.';
+
+export async function readPainting(base64Jpeg, hint) {
+  const comp = await ask(
+    [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64Jpeg } },
+      { type: 'text', text: `Lee este cuadro y compón su música.${hint ? ` Pista del usuario: ${hint}` : ''}` },
+    ],
+    COMPOSITION_SCHEMA,
+    COMPOSER_SYSTEM,
+  );
+  const c01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+  comp.tempo = Math.max(40, Math.min(160, Number(comp.tempo) || 72));
+  comp.scenes = (comp.scenes || []).filter((s) => s.bbox).map((s) => {
+    const x = Math.min(0.95, c01(s.bbox.x)), y = Math.min(0.95, c01(s.bbox.y));
+    return {
+      ...s,
+      bbox: { x, y, w: Math.max(0.05, Math.min(1 - x, c01(s.bbox.w))), h: Math.max(0.05, Math.min(1 - y, c01(s.bbox.h))) },
+      intensity: c01(s.intensity), brightness: c01(s.brightness),
+    };
+  });
+  if (!comp.scenes.length) throw new Error('Claude no devolvió escenas utilizables.');
+  return comp;
+}
