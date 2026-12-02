@@ -353,26 +353,26 @@ function reggaeton(sc) {
 }
 
 export const MUSIC = [
-  { id: 'bach', orch: { piano: 'piano' }, title: 'Preludio en Do mayor, BWV 846', author: 'J. S. Bach (1722)', genre: 'Barroco', compose: bachPrelude },
-  { id: 'gymnopedie', orch: { piano: 'piano' }, title: 'Gymnopédie n.º 1', author: 'Erik Satie (1888)', genre: 'Impresionismo', compose: gymnopedie },
-  { id: 'elisa', orch: { piano: 'piano' }, title: 'Para Elisa', author: 'L. van Beethoven (1810)', genre: 'Clásico', compose: furElise },
-  { id: 'alegria', orch: { piano: 'strings', lead: 'brass', bass: 'contrabass', pad: 'strings' }, title: 'Himno de la alegría', author: 'L. van Beethoven (1824)', genre: 'Sinfónico', compose: odeToJoy },
-  { id: 'canon', orch: { piano: 'cello', pad: 'strings' }, title: 'Canon en Re', author: 'Johann Pachelbel (c. 1680)', genre: 'Barroco', compose: canon },
-  { id: 'grieg', orch: { piano: 'pizzicato', bass: 'contrabass' }, title: 'En la gruta del rey de la montaña', author: 'Edvard Grieg (1875)', genre: 'Romántico', compose: mountainKing },
-  { id: 'mozart', orch: { piano: 'strings', lead: 'violin', bass: 'cello' }, title: 'Eine kleine Nachtmusik', author: 'W. A. Mozart (1787)', genre: 'Clásico', compose: kleineNachtmusik },
-  { id: 'lofi', orch: { piano: 'epiano', bass: 'contrabass' }, title: 'Lluvia en la ventana', author: 'Original Sinestesia', genre: 'Lo-fi hip hop', compose: lofi },
-  { id: 'techno', orch: { pad: 'synthpad', bass: 'subbass', bell: 'synthlead' }, title: 'Pulso de neón', author: 'Original Sinestesia', genre: 'Techno', compose: techno },
-  { id: 'bossa', orch: { piano: 'guitar', bass: 'contrabass' }, title: 'Tarde en Ipanema imaginaria', author: 'Original Sinestesia', genre: 'Bossa nova', compose: bossa },
-  { id: 'blues', orch: { piano: 'organ', bass: 'contrabass', lead: 'guitar' }, title: 'Blues del ferrocarril', author: 'Original Sinestesia', genre: 'Blues', compose: blues },
-  { id: 'ambient', orch: { pad: 'synthpad', bell: 'celesta' }, title: 'Respiración de nubes', author: 'Original Sinestesia', genre: 'Ambient', compose: ambient },
-  { id: 'rock', orch: { lead: 'synthlead', bass: 'subbass' }, title: 'Carretera eléctrica', author: 'Original Sinestesia', genre: 'Rock', compose: rock },
-  { id: 'reggaeton', orch: { piano: 'epiano', bass: 'subbass', bell: 'synthlead' }, title: 'Dembow de medianoche', author: 'Original Sinestesia', genre: 'Reguetón', compose: reggaeton },
+  { id: 'bach', movement: 'barroco', orch: { piano: 'piano' }, title: 'Preludio en Do mayor, BWV 846', author: 'J. S. Bach (1722)', genre: 'Barroco', compose: bachPrelude },
+  { id: 'gymnopedie', movement: 'impresionismo', orch: { piano: 'piano' }, title: 'Gymnopédie n.º 1', author: 'Erik Satie (1888)', genre: 'Impresionismo', compose: gymnopedie },
+  { id: 'elisa', movement: 'neoclasicismo', orch: { piano: 'piano' }, title: 'Para Elisa', author: 'L. van Beethoven (1810)', genre: 'Clásico', compose: furElise },
+  { id: 'alegria', movement: 'romanticismo', orch: { piano: 'strings', lead: 'brass', bass: 'contrabass', pad: 'strings' }, title: 'Himno de la alegría', author: 'L. van Beethoven (1824)', genre: 'Sinfónico', compose: odeToJoy },
+  { id: 'canon', movement: 'barroco', orch: { piano: 'cello', pad: 'strings' }, title: 'Canon en Re', author: 'Johann Pachelbel (c. 1680)', genre: 'Barroco', compose: canon },
+  { id: 'grieg', movement: 'romanticismo', orch: { piano: 'pizzicato', bass: 'contrabass' }, title: 'En la gruta del rey de la montaña', author: 'Edvard Grieg (1875)', genre: 'Romántico', compose: mountainKing },
+  { id: 'mozart', movement: 'neoclasicismo', orch: { piano: 'strings', lead: 'violin', bass: 'cello' }, title: 'Eine kleine Nachtmusik', author: 'W. A. Mozart (1787)', genre: 'Clásico', compose: kleineNachtmusik },
+  { id: 'lofi', movement: 'minimalismo', orch: { piano: 'epiano', bass: 'contrabass' }, title: 'Lluvia en la ventana', author: 'Original Sinestesia', genre: 'Lo-fi hip hop', compose: lofi },
+  { id: 'techno', movement: 'abstracto', orch: { pad: 'synthpad', bass: 'subbass', bell: 'synthlead' }, title: 'Pulso de neón', author: 'Original Sinestesia', genre: 'Techno', compose: techno },
+  { id: 'bossa', movement: 'impresionismo', orch: { piano: 'guitar', bass: 'contrabass' }, title: 'Tarde en Ipanema imaginaria', author: 'Original Sinestesia', genre: 'Bossa nova', compose: bossa },
+  { id: 'blues', movement: 'expresionismo', orch: { piano: 'organ', bass: 'contrabass', lead: 'guitar' }, title: 'Blues del ferrocarril', author: 'Original Sinestesia', genre: 'Blues', compose: blues },
+  { id: 'ambient', movement: 'minimalismo', orch: { pad: 'synthpad', bell: 'celesta' }, title: 'Respiración de nubes', author: 'Original Sinestesia', genre: 'Ambient', compose: ambient },
+  { id: 'rock', movement: 'expresionismo', orch: { lead: 'synthlead', bass: 'subbass' }, title: 'Carretera eléctrica', author: 'Original Sinestesia', genre: 'Rock', compose: rock },
+  { id: 'reggaeton', movement: 'popart', orch: { piano: 'epiano', bass: 'subbass', bell: 'synthlead' }, title: 'Dembow de medianoche', author: 'Original Sinestesia', genre: 'Reguetón', compose: reggaeton },
 ];
 
 /** Renderiza una pieza de la biblioteca con la orquesta y la devuelve como File WAV. */
-export async function renderPiece(piece) {
+export async function renderPiece(piece, onProgress) {
   const score = new Score(piece.orch);
   piece.compose(score);
-  const buffer = await renderScore({ events: score.events, duration: score.end + 0.5 });
+  const buffer = await renderScore({ events: score.events, duration: score.end + 0.5 }, { onProgress });
   return bufferToWavFile(buffer, `${piece.id}.wav`);
 }

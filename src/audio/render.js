@@ -1,17 +1,37 @@
-// Renderizado sin tiempo real: partitura → AudioBuffer (con la orquesta) → WAV si hace falta.
+// Renderizado sin tiempo real: partitura → AudioBuffer (orquesta con instrumentos grabados) → WAV.
 // Renderizar primero y reproducir después evita cortes aunque la pieza tenga miles de notas.
 
+import { SampleBank, SampledOrchestra, SAMPLE_MAP } from './sampler.js';
 import { Orchestra } from './orchestra.js';
 import { schedule } from '../compose/emotion.js';
 
-export const RENDER_RATE = 22050; // sobra para estos timbres y es ~4× más rápido que 44.1 kHz
+export const RENDER_RATE = 44100; // calidad completa: las muestras grabadas conservan su brillo
+const bank = new SampleBank(); // caché global de muestras (se descargan una vez por sesión)
 
-/** @param {{events: Array, duration: number}} score */
-export async function renderScore(score, { sampleRate = RENDER_RATE } = {}) {
-  const seconds = Math.min(150, score.duration + 1);
+/**
+ * @param {{events: Array, duration: number}} score
+ * @param {{onProgress?: (done:number, total:number) => void, sampled?: boolean}} [o]
+ */
+export async function renderScore(score, { sampleRate = RENDER_RATE, onProgress, sampled = true } = {}) {
+  // Timbales afinados: golpes con altura → muestra grabada de timbal
+  const events = score.events.map((e) => (e.k === 'h' && e.kind === 'timpani' && Number.isFinite(e.midi)
+    ? { k: 'n', inst: 'timpaniM', midi: Math.max(36, Math.min(57, e.midi)), t: e.t, dur: 2.5, vel: Math.min(1, e.vel), accent: e.vel > 0.85 }
+    : e));
+  let useSamples = sampled;
+  if (useSamples) {
+    const requests = [];
+    const seen = new Set();
+    for (const e of events) {
+      if (e.k !== 'n' || !SAMPLE_MAP[e.inst]) continue;
+      const key = `${e.inst}:${e.midi}`;
+      if (!seen.has(key)) { seen.add(key); requests.push({ inst: e.inst, midi: e.midi }); }
+    }
+    try { await bank.prepare(requests, onProgress); } catch { useSamples = false; }
+  }
+  const seconds = Math.min(150, score.duration + 1.5);
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
-  const orch = new Orchestra(ctx);
-  schedule(orch, score);
+  const orch = useSamples ? new SampledOrchestra(ctx, bank) : new Orchestra(ctx);
+  schedule(orch, { ...score, events });
   return normalize(await ctx.startRendering());
 }
 

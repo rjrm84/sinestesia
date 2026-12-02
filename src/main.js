@@ -6,8 +6,11 @@ import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
 import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, emotionSections, compose, emotionDirection, emotionOfSummary } from './compose/emotion.js';
+import { MOVEMENTS, MOVEMENT_IDS, movementFromText, movementOfSummary } from './compose/movements.js';
 import { renderScore } from './audio/render.js';
 import './ui/hero.js';
+import { initLive } from './ui/live.js';
+import { noteColor, chromaColor, rgbCss, NOTE_NAMES_ES } from './paint/notecolor.js';
 import { Recorder } from './recorder.js';
 import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
 
@@ -134,12 +137,18 @@ const emo = { id: 'tristeza', gen: 0, painter: null, src: null, raf: 0, rec: nul
 const eCanvas = $('emo-canvas');
 const E_BUTTONS = ['emo-play', 'emo-record'];
 
+const movementOptions = (sel, auto) => { sel.innerHTML = (auto ? `<option value="">${esc(auto)}</option>` : '') + MOVEMENT_IDS.map((m) => `<option value="${m}">${MOVEMENTS[m].emoji} ${esc(MOVEMENTS[m].label)} · ${esc(MOVEMENTS[m].era)}</option>`).join(''); };
+movementOptions($('emo-movement'), 'Automático (según la emoción)');
+movementOptions($('paint-movement'));
+$('emo-movement').addEventListener('change', () => renderEmotionNotes());
+
 function renderEmotionNotes() {
-  const d = describeEmotion(emo.id);
+  const mv = $('emo-movement').value || undefined;
+  const d = describeEmotion(emo.id, undefined, mv);
   const chip = (x) => `<span>${esc(x)}</span>`;
   $('emo-notes').style.setProperty('--emo', d.color);
   $('emo-notes').innerHTML = `
-    <header><span class="emo-big" aria-hidden="true">${d.emoji}</span><div><h3>Las notas de la ${esc(d.label.toLowerCase())}</h3><p>${esc(d.key)} · ${esc(d.tempo)}</p></div></header>
+    <header><span class="emo-big" aria-hidden="true">${d.emoji}</span><div><h3>Las notas de la ${esc(d.label.toLowerCase())}${d.movement ? ` <em>${esc(d.movement.toLowerCase())}</em>` : ''}</h3><p>${esc(d.key)} · ${esc(d.tempo)}${d.era ? ` · ${esc(d.era)}` : ''}</p></div></header>
     <dl>
       <dt>Escala</dt><dd class="chips">${d.scale.map(chip).join('')}</dd>
       <dt>Intervalos firma</dt><dd class="chips">${d.intervals.map(chip).join('')}</dd>
@@ -204,14 +213,17 @@ async function startEmotion(record) {
   try {
     const intensity = Number($('emo-intensity').value);
     const seed = (Date.now() / 1000) | 0;
-    status(`Componiendo ${e.label.toLowerCase()} para orquesta…`, 'busy');
-    const { tempo, sections } = emotionSections(id, { intensity, seconds: Number($('emo-seconds').value), seed });
-    const score = compose({ emotion: id, sections, tempo, seed });
-    const buffer = await renderScore(score);
+    status(`Componiendo ${e.label.toLowerCase()} para orquesta (descargando instrumentos grabados la primera vez)…`, 'busy');
+    const movement = $('emo-movement').value || undefined;
+    const { tempo, sections } = emotionSections(id, { intensity, seconds: Number($('emo-seconds').value), seed, movement });
+    const score = compose({ emotion: id, sections, tempo, seed, movement });
+    const buffer = await renderScore(score, { onProgress: (d, n) => status(`Afinando la orquesta: ${d}/${n} notas grabadas…`, 'busy') });
+    status('La orquesta está tocando para ti…', 'busy');
     if (gen !== emo.gen) return;
     const c = emotionGraph();
     setCanvasFormat(eCanvas, $('emo-format').value);
-    const dir = emotionDirection(id, intensity);
+    const dir = { ...emotionDirection(id, intensity), tempo, tonic: EMOTIONS[id].tonic, movement: movement ? MOVEMENTS[movement].paint : undefined };
+    if (movement) dir.title = `${EMOTIONS[id].label} ${MOVEMENTS[movement].label.toLowerCase()}`;
     emo.painter = new Painter(eCanvas, dir);
     eCanvas.setAttribute('aria-label', `Pintura: ${dir.title}`);
     $('emo-desc').textContent = `${dir.title}. ${dir.interpretation}`;
@@ -224,7 +236,7 @@ async function startEmotion(record) {
     src.start(start);
     emo.src = src;
     $('emo-stop').disabled = false;
-    status(`${e.emoji} ${e.label}: ${describeEmotion(id).key}, ${tempo} BPM. ${record ? 'Grabando…' : 'Pintando…'}`, 'busy');
+    status(`${e.emoji} ${e.label}${movement ? ` ${MOVEMENTS[movement].label.toLowerCase()}` : ''}: ${describeEmotion(id, undefined, movement).key}, ${tempo} BPM. ${record ? 'Grabando…' : 'Pintando…'}`, 'busy');
     const nowEl = $('emo-now');
     nowEl.classList.add('on');
     const loop = () => {
@@ -300,6 +312,7 @@ $('music-file').addEventListener('change', (e) => {
   if (!f) return;
   markSelected('music-library', null);
   $('music-title').value = '';
+  music.movement = null;
   useMusicFile(f);
 });
 
@@ -334,9 +347,10 @@ for (const piece of MUSIC) {
     $('music-library').setAttribute('aria-busy', 'true');
     status(`Interpretando «${piece.title}»…`, 'busy');
     try {
-      const file = await renderPiece(piece);
+      const file = await renderPiece(piece, (d, n) => status(`Afinando instrumentos para «${piece.title}»: ${d}/${n}…`, 'busy'));
       const title = piece.author.startsWith('Original') ? `${piece.title} (${piece.genre}, original)` : `${piece.title} — ${piece.author}`;
       useMusicFile(file, title);
+      music.movement = piece.movement;
     } catch (err) {
       status(`No pude generar la pieza: ${describeError(err)}`, 'error');
     } finally {
@@ -362,13 +376,16 @@ $('music-analyze').addEventListener('click', async () => {
     let direction = { ...base, ...emotionDirection(emoId, 0.5 + summary.meanEnergy * 0.5), title: base.title, emotionId: emoId };
     direction.interpretation = `Escucho ${EMOTIONS[emoId].label.toLowerCase()}: ${summary.key}, ${summary.tempo} BPM. ${EMOTIONS[emoId].why}`;
     direction.feeling = `${EMOTIONS[emoId].emoji} ${EMOTIONS[emoId].label}`;
+    const mvId = music.movement || movementOfSummary(summary);
+    Object.assign(direction, { movement: MOVEMENTS[mvId].paint, movementId: mvId, tonic: summary.tonic, tempo: summary.tempo });
     let source = 'Lectura de la señal (sin IA)';
     let aiFailed = false;
     if ($('music-ai').checked && settings.hasKey) {
       status('Claude está escuchando y decidiendo qué pintar…', 'busy');
       try {
         const d = await interpretMusic(summary, title);
-        direction = { ...direction, ...d, palette: d.palette.length === 5 ? d.palette : direction.palette };
+        const mv = movementFromText(d.movement) || direction.movementId;
+        direction = { ...direction, ...d, palette: d.palette.length === 5 ? d.palette : direction.palette, movement: MOVEMENTS[mv].paint, movementId: mv };
         source = `Interpretación de ${settings.model}`;
       } catch (err) {
         aiFailed = true;
@@ -399,7 +416,7 @@ function renderMusicReading(source) {
     <p class="feeling">${esc(d.feeling)}</p>
     <p>${esc(d.interpretation)}</p>
     <ul class="swatches" aria-label="Paleta de colores"></ul>
-    <p class="src">${esc(source)} · elementos: ${esc((d.elements || []).join(', '))}</p>`;
+    <p class="src">${esc(source)} · ${d.movementId ? `${esc(MOVEMENTS[d.movementId].label)} · ` : ''}elementos: ${esc((d.elements || []).join(', '))}</p>`;
   const ul = el.querySelector('.swatches');
   for (const c of d.palette) {
     const li = document.createElement('li');
@@ -517,6 +534,7 @@ $('paint-file').addEventListener('change', (e) => {
   if (!f) return;
   markSelected('paint-library', null);
   $('paint-hint').value = '';
+  paint.movement = null;
   usePainting(() => loadImage(f), f.name);
 });
 
@@ -529,6 +547,7 @@ for (const art of PAINTINGS) {
   b.addEventListener('click', () => {
     markSelected('paint-library', b);
     $('paint-hint').value = art.hint;
+    paint.movement = art.movement;
     usePainting(() => loadImageUrl(art.src), `${art.title} (${art.author})`);
   });
   $('paint-library').append(b);
@@ -591,6 +610,8 @@ $('paint-analyze').addEventListener('click', async () => {
       }
     }
     if (gen !== paint.gen) return;
+    // época: la de la galería manda; si no, la de Claude; si no, la lectura sin IA
+    comp.movement = movementFromText(paint.movement || '') || movementFromText(comp.movement || '') || 'romanticismo';
     paint.comp = comp;
     renderPaintReading(source);
     setBusy(P_BUTTONS, false);
@@ -614,6 +635,8 @@ function renderPaintReading(source) {
   const ol = $('paint-scenes');
   ol.innerHTML = c.scenes.map((s) => `<li><strong>${esc(s.name)}</strong> — ${esc(s.description)}<br><code>${(s.chords || []).map(esc).join(' · ')}</code> <em>${esc(s.mood)}</em></li>`).join('');
   ol.hidden = false;
+  $('paint-movement').value = c.movement;
+  $('paint-movement-field').hidden = false;
   $('paint-desc').textContent = `${c.title}. ${c.reading} Escenas: ${c.scenes.map((s) => `${s.name}: ${s.description}`).join('. ')}.`;
 }
 
@@ -629,7 +652,7 @@ async function startPaint(record) {
   try {
     if (paint.prepared !== paint.comp) {
       status('La orquesta está ensayando la música del cuadro…', 'busy');
-      await paint.tour.prepare(paint.comp);
+      await paint.tour.prepare(paint.comp, (d, n) => status(`Afinando la orquesta (${MOVEMENTS[paint.comp.movement]?.label || ''}): ${d}/${n} notas grabadas…`, 'busy'));
       paint.prepared = paint.comp;
       if (gen !== paint.gen) { setBusy(['paint-format'], false); return; }
     }
@@ -677,78 +700,21 @@ function stopPaint() {
   paint.tour.stop();
   finishPaint(false);
 }
+$('paint-movement').addEventListener('change', () => { if (paint.comp) { paint.comp = { ...paint.comp, movement: $('paint-movement').value }; status(`Época: ${MOVEMENTS[paint.comp.movement].label}. Pulsa «Recorrer y tocar».`); } });
 $('paint-play').addEventListener('click', () => startPaint(false));
 $('paint-record').addEventListener('click', () => startPaint(true));
 $('paint-stop').addEventListener('click', stopPaint);
 
 // =====================================================================
-// EN VIVO (MICRÓFONO)
+// EN VIVO (MICRÓFONO): notas cantadas, color, afinación, BPM e intensidad
 // =====================================================================
-const live = { stream: null, src: null, painter: null, analyzer: null, raf: 0, rec: null, t0: 0, dest: null };
-const lCanvas = $('live-canvas');
-$('live-style').innerHTML = STYLE_NAMES.map((s) => `<option>${esc(s)}</option>`).join('');
-$('live-style').value = 'impresionista';
-$('live-style').addEventListener('change', () => live.painter?.setStyle($('live-style').value));
-
-$('live-start').addEventListener('click', async () => {
-  $('live-start').disabled = true; // antes del await: evita abrir dos micrófonos
-  try {
-    const c = ctx();
-    live.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
-    live.src = c.createMediaStreamSource(live.stream);
-    live.analyzer = new LiveAnalyzer(c, live.src);
-    live.dest = c.createMediaStreamDestination();
-    live.src.connect(live.dest); // para el video, no a los altavoces (evita acoples)
-    const dir = heuristicDirection({ tonic: 9, mode: 'major', meanEnergy: 0.5, meanBrightness: 0.45, emotion: { valence: 0.2, arousal: 0.1, label: 'serenidad' } }, '');
-    Object.assign(dir, { title: 'Improvisación en vivo', style: $('live-style').value, elements: ['nubes', 'agua', 'árboles', 'sol'], captions: [] });
-    live.painter = new Painter(lCanvas, dir);
-    clearDownloads('live-downloads');
-    live.t0 = performance.now();
-    const loop = () => {
-      const f = live.analyzer.read();
-      live.painter.step(f, Math.min(1, (performance.now() - live.t0) / 180000)); // 3 min para "terminar"
-      $('live-meter').style.setProperty('--level', f.energy.toFixed(2));
-      live.raf = requestAnimationFrame(loop);
-    };
-    live.raf = requestAnimationFrame(loop);
-    $('live-stop').disabled = $('live-record').disabled = false;
-    status('Escuchando el micrófono…', 'busy');
-  } catch (err) {
-    $('live-start').disabled = false;
-    status(`No se pudo usar el micrófono: ${describeError(err)}`, 'error');
-  }
-});
-$('live-record').addEventListener('click', () => {
-  try {
-    live.rec = new Recorder(lCanvas, live.dest.stream);
-    $('live-record').disabled = true;
-    status('Grabando…', 'busy');
-  } catch (err) {
-    status(describeError(err), 'error');
-  }
-});
-$('live-stop').addEventListener('click', async () => {
-  $('live-stop').disabled = $('live-record').disabled = true;
-  cancelAnimationFrame(live.raf);
-  live.raf = 0;
-  live.stream?.getTracks().forEach((t) => t.stop());
-  live.src?.disconnect();
-  live.painter?.sign();
-  live.painter?.render(false);
-  if (live.rec) {
-    const rec = live.rec;
-    live.rec = null;
-    await wait(1500); // que la firma llegue al video
-    const { blob, ext } = await rec.stop();
-    addDownload('live-downloads', blob, `sinestesia-vivo-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
-  }
-  pngDownload('live-downloads', lCanvas, 'vivo', 'Improvisación en vivo');
-  $('live-start').disabled = false;
-  status('Sesión terminada.');
+initLive({
+  getContext: ctx, status, addDownload, pngDownload, setCanvasFormat, Painter, Recorder, heuristicDirection, STYLE_NAMES,
+  noteColor, chromaColor, rgbCss, NOTE_NAMES_ES,
 });
 
 // Lienzo inicial decorativo
-for (const cv of [mCanvas, lCanvas, eCanvas]) {
+for (const cv of [mCanvas, eCanvas]) {
   const g = cv.getContext('2d');
   const gr = g.createLinearGradient(0, 0, cv.width, cv.height);
   gr.addColorStop(0, '#1b1712'); gr.addColorStop(1, '#2a2119');

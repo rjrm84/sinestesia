@@ -14,6 +14,14 @@ Ejemplos: *Claro de luna* de Debussy pinta un nocturno con agua y niebla. *Melen
 
 Los videos se exportan en **16:9, 9:16 (Reels/TikTok/Shorts) o 1:1**.
 
+## Novedades
+
+- **Orquesta con instrumentos grabados**: 44 timbres reales (cuerdas, violín, violonchelo, oboe, fagot, trompeta, trompa, coro, órgano, clave, laúd, koto, shakuhachi, timbales…) de la soundfont FluidR3_GM, con humanización, dinámica, bucles para notas largas y reverb de sala; síntesis propia como respaldo.
+- **10 emociones con su teoría musical**: modo, escala, intervalos firma, progresiones, tempo, orquestación y arco dramático (intro → clímax con redoble de timbal → resolución o suspensión). La tarjeta «Las notas de la…» lo explica.
+- **17 movimientos artísticos**: medieval, gótico, renacimiento, barroco, rococó, clasicismo, romanticismo, impresionismo, postimpresionismo, modernismo, expresionismo, cubismo, surrealismo, abstracción, ukiyo-e, pop art y minimalismo. Cada uno con su lenguaje musical (organum, polifonía con imitación, bajo continuo con trinos, bajo Alberti, rubato romántico, acordes paralelos, koto pentatónico, patrones de Reich…) y pictórico.
+- **El cuadro canta en su época**: la galería (y Claude) identifican el movimiento de la obra; puedes cambiarlo.
+- **Micrófono**: muestra la nota que cantas, su color, la afinación, el BPM y la intensidad.
+
 ## Cómo funciona
 
 ```
@@ -66,6 +74,11 @@ docs/IDEAS.md          15 ideas del nicho, modelo de negocio y hoja de ruta
 ## Ideas y hoja de ruta
 
 Ver [docs/IDEAS.md](docs/IDEAS.md): portadas y loops para músicos, cuadros "para escuchar" para personas ciegas, el "teléfono descompuesto" música → pintura → música, juego educativo, diario sinestésico, cámara sinestésica y más.
+
+## Créditos
+
+- Instrumentos grabados: soundfont **FluidR3_GM** (Frank Wen), servida por [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) de Benjamin Gleitzman, licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Obras de arte: Wikimedia Commons (dominio público).
 
 ## Licencia
 

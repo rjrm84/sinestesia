@@ -1,0 +1,279 @@
+/* =====================================================================
+   EN VIVO · MICRÓFONO — nota cantada, afinador, estela, pulso e intensidad
+   Usa la paleta de galería nocturna de styles.css.
+   --live-note la escribe live.js con el color de la nota que suena.
+   ===================================================================== */
+
+.live-panel {
+  --live-note: var(--gold);
+  --live-note-bg: color-mix(in oklab, var(--live-note) 36%, var(--night));
+}
+
+.live-hud { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------- gran indicador de nota ---------- */
+.live-note {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 18px 16px 16px;
+  border-radius: var(--r-l);
+  border: 1px solid color-mix(in oklab, var(--live-note) 50%, var(--line));
+  background: var(--live-note-bg);
+  box-shadow: 0 18px 40px -22px var(--live-note), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  text-align: center;
+  transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease), opacity 0.3s;
+}
+.live-note::before { /* halo */
+  content: '';
+  position: absolute;
+  inset: -40% -20%;
+  z-index: -1;
+  background: radial-gradient(45% 55% at 50% 55%, color-mix(in oklab, var(--live-note) 70%, transparent), transparent 72%);
+  opacity: 0.55;
+  transition: opacity 0.3s var(--ease);
+}
+.live-note[data-state=idle] { --live-note-bg: var(--wall-2); border-color: var(--line); box-shadow: none; }
+.live-note[data-state=idle]::before { opacity: 0; }
+.live-note[data-state=fading] { opacity: 0.72; }
+.live-note[data-state=chord] .live-note-name { font-size: clamp(2rem, 9cqi, 2.8rem); font-style: italic; }
+
+.live-note-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.85;
+}
+.live-note-name {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(3rem, 16cqi, 4.6rem);
+  line-height: 1;
+  color: var(--ink);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-note-sub {
+  font-size: 0.85rem;
+  color: var(--ink);
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- afinador ---------- */
+.live-tuner { display: grid; gap: 6px; }
+.live-tuner-track {
+  position: relative;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(111, 143, 196, 0.22), rgba(242, 233, 218, 0.05) 40%, rgba(242, 233, 218, 0.05) 60%, rgba(239, 138, 122, 0.22));
+  border: 1px solid var(--line-soft);
+}
+.live-tuner-zone { /* ±10 cents */
+  position: absolute;
+  inset: 3px auto 3px calc(50% - 10%);
+  width: 20%;
+  border-radius: 999px;
+  background: rgba(127, 196, 148, 0.16);
+  transition: background-color 0.2s;
+}
+.live-tuner-tick {
+  position: absolute;
+  left: var(--x);
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgba(242, 233, 218, 0.22);
+}
+.live-tuner-tick.mid { top: 3px; bottom: 3px; background: rgba(242, 233, 218, 0.55); }
+.live-tuner-needle {
+  --c: 0;
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(50% + var(--c) * 50%);
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 10px rgba(242, 233, 218, 0.6);
+  transition: left 0.08s linear, background-color 0.2s, opacity 0.3s;
+}
+.live-tuner[data-state=idle] .live-tuner-needle { opacity: 0.25; --c: 0; }
+.live-tuner[data-state=tuned] .live-tuner-needle { background: #9fdcae; box-shadow: 0 0 14px #7fc494; }
+.live-tuner[data-state=tuned] .live-tuner-zone { background: rgba(127, 196, 148, 0.38); }
+.live-tuner[data-state=flat] .live-tuner-needle { background: #a9c0e6; }
+.live-tuner[data-state=sharp] .live-tuner-needle { background: var(--danger); }
+.live-tuner-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.live-tuner-scale #live-tuner-text { color: var(--ink); font-weight: 600; }
+.live-tuner[data-state=tuned] #live-tuner-text { color: #9fdcae; }
+
+/* ---------- estela de notas ---------- */
+.live-roll-wrap { position: relative; }
+.live-roll {
+  display: block;
+  width: 100%;
+  height: 150px;
+  border-radius: var(--r-m);
+  background:
+    linear-gradient(180deg, rgba(20, 16, 12, 0.2), rgba(20, 16, 12, 0.6)),
+    var(--night);
+  border: 1px solid var(--line-soft);
+}
+.live-roll-caption {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* ---------- pulso + intensidad ---------- */
+.live-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.live-stat {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--wall-2);
+  border: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.live-stat-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--muted);
+}
+.live-stat-value { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+.live-stat-value b {
+  font-family: var(--serif);
+  font-size: 2.4rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.2ch;
+}
+.live-stat-value small { font-size: 0.8rem; color: var(--muted); }
+.live-stat-sub { font-size: 0.82rem; color: var(--muted); font-style: italic; font-family: var(--serif); font-size: 1rem; }
+
+.live-beat {
+  align-self: center;
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0.55;
+  flex: none;
+}
+.live-panel:not([data-live=running]) .live-beat { background: var(--line); }
+.live-bpm.on { border-color: var(--gold); }
+.live-bpm.on .live-beat { opacity: 1; background: var(--gold-hi); }
+
+.live-db-meter {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin: 4px 0 2px;
+  border-radius: 999px;
+  background: var(--night);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.live-db-meter i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #6f8fc4, var(--gold));
+  border-radius: inherit;
+}
+.live-db-meter em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.8;
+}
+
+.live-announce { font-size: 0.86rem; color: var(--muted); }
+
+#live-record.rec-on { border-color: var(--danger); color: var(--danger); opacity: 1; }
+
+/* ---------- escenario: la sala se tiñe con la nota ---------- */
+#panel-live .stage::after { background: var(--live-note); }
+#panel-live[data-live=running] .stage::after { opacity: 0.2; transition: opacity 0.6s var(--ease), background-color 0.4s var(--ease); }
+#panel-live[data-live=running].beat .stage::after { opacity: 0.3; transition-duration: 0.05s; }
+
+.live-badge {
+  position: absolute;
+  top: calc(clamp(14px, 3vw, 34px) + var(--mat-w) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 16, 12, 0.72);
+  border: 1px solid color-mix(in oklab, var(--live-note) 55%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.3rem;
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s var(--ease), visibility 0s 0.3s;
+}
+.live-badge i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--live-note);
+  box-shadow: 0 0 14px var(--live-note);
+}
+#panel-live[data-live=running] .live-badge:is([data-state=note], [data-state=chord], [data-state=fading]) {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-note-name { transition: color 0.2s; }
+  #panel-live[data-live=running].beat .live-note::before { opacity: 0.85; transition-duration: 0.05s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-note, .live-note::before, .live-tuner-needle, #panel-live .stage::after, .live-badge { transition: none; }
+  #panel-live[data-live=running].beat .stage::after { opacity: 0.2; }
+}
+
+@container (max-width: 320px) {
+  .live-stats { grid-template-columns: 1fr; }
+}

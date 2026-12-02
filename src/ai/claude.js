@@ -5,6 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { ELEMENTS } from '../paint/scene.js';
 import { STYLE_NAMES } from '../paint/painter.js';
 import { EMOTION_IDS } from '../compose/emotion.js';
+import { MOVEMENT_IDS } from '../compose/movements.js';
 
 const KEY = 'sinestesia.apiKey';
 const MODEL = 'sinestesia.model';
@@ -41,12 +42,13 @@ const HEX = { type: 'string', description: 'Color hexadecimal #rrggbb' };
 const DIRECTION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'feeling', 'interpretation', 'style', 'palette', 'horizon', 'elements', 'turbulence', 'captions'],
+  required: ['title', 'feeling', 'interpretation', 'style', 'movement', 'palette', 'horizon', 'elements', 'turbulence', 'captions'],
   properties: {
     title: { type: 'string', description: 'Título poético del cuadro' },
     feeling: { type: 'string', description: 'La emoción central en 2-4 palabras' },
     interpretation: { type: 'string', description: 'Qué siente la IA al escuchar y por qué pinta esto (3-5 frases, primera persona)' },
     style: { type: 'string', enum: STYLE_NAMES },
+    movement: { type: 'string', enum: MOVEMENT_IDS, description: 'Movimiento pictórico que mejor corresponde a esta música (época/estilo de la pieza o su carácter)' },
     palette: {
       type: 'array', items: HEX,
       description: 'Exactamente 5 colores. Orden: cielo alto, cielo bajo, suelo, profundidad/sombra, luz/acento',
@@ -68,10 +70,11 @@ const DIRECTION_SCHEMA = {
 const COMPOSITION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'reading', 'tempo', 'key', 'mode', 'instrument', 'scenes'],
+  required: ['title', 'reading', 'movement', 'tempo', 'key', 'mode', 'instrument', 'scenes'],
   properties: {
     title: { type: 'string', description: 'Título de la pieza musical' },
     reading: { type: 'string', description: 'Lectura del cuadro y por qué suena así (3-6 frases, primera persona)' },
+    movement: { type: 'string', enum: MOVEMENT_IDS, description: 'Movimiento artístico de la obra (gótico, renacimiento, barroco…): la música se tocará en el lenguaje de esa época' },
     tempo: { type: 'integer', description: 'BPM entre 40 y 160' },
     key: { type: 'string', description: 'Tonalidad, p. ej. "Re menor"' },
     mode: { type: 'string', enum: ['major', 'minor'] },
@@ -162,7 +165,7 @@ export async function interpretMusic(summary, title) {
 
 const COMPOSER_SYSTEM =
   'Eres un compositor que lee cuadros. Miras la imagen, reconoces la obra si es conocida (por ejemplo, Melencolia I de Durero) ' +
-  'y su iconografía, y decides qué música sonaría mientras la mirada la recorre. Divide el cuadro en escenas: cada una es ' +
+  'y su iconografía, identificas su movimiento artístico (gótico, renacimiento, barroco, romanticismo, impresionismo, ukiyo-e…) para que la música hable el lenguaje de esa época, y decides qué música sonaría mientras la mirada la recorre. Divide el cuadro en escenas: cada una es ' +
   'una región concreta (bbox normalizado preciso sobre la figura u objeto), con acordes que expresen lo que ves. ' +
   'Ordena las escenas como un relato visual con arco dramático: presentación, tensión creciente, un clímax claro y un desenlace. ' +
   'Elige los acordes por emoción: tristeza con bajos descendentes y 6ª menor; incertidumbre con sus2/sus4, tritono y m7b5; ' +

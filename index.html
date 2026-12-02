@@ -57,6 +57,9 @@
           <label class="field grow"><span>Intensidad <output id="emo-int-out">80%</output></span>
             <input id="emo-intensity" type="range" min="0.3" max="1" step="0.05" value="0.8" />
           </label>
+          <label class="field grow"><span>Época / estilo</span>
+            <select id="emo-movement"><option value="">Automático (según la emoción)</option></select>
+          </label>
           <label class="field inline"><span>Duración</span>
             <select id="emo-seconds"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option></select>
           </label>
@@ -141,6 +144,9 @@
         <p id="paint-ai-note" class="hint small" hidden>Para que Claude lea el cuadro, añade tu clave en «IA · Ajustes». Sin clave se usa la lectura de color y luz.</p>
         <button id="paint-analyze" class="primary" disabled>2 · Leer el cuadro</button>
         <div id="paint-reading" class="reading" hidden></div>
+        <label class="field" id="paint-movement-field" hidden><span>Época de la música (detectada; puedes cambiarla)</span>
+          <select id="paint-movement"></select>
+        </label>
         <ol id="paint-scenes" class="scenes" hidden></ol>
         <div class="row actions">
           <button id="paint-play" class="primary" disabled>3 · Recorrer y tocar ▶</button>
@@ -183,6 +189,7 @@
       </label>
       <label class="field"><span>Modelo</span><select id="api-model"></select></label>
       <label class="check"><input id="api-remember" type="checkbox" /> Recordar la clave en este dispositivo</label>
+      <p class="hint small">Instrumentos grabados: soundfont FluidR3_GM (Frank Wen), vía midi-js-soundfonts de Benjamin Gleitzman, licencia CC BY 3.0. Obras de Wikimedia Commons (dominio público).</p>
       <p class="warn" id="key-warn">La clave se envía directamente a api.anthropic.com y nunca a otro servidor. Sin «Recordar», se borra al cerrar la pestaña. Usa una clave dedicada con límite de gasto bajo y no la guardes en equipos compartidos. Cada interpretación consume créditos de tu cuenta.</p>
       <div class="row actions">
         <button value="save" class="primary">Guardar</button>

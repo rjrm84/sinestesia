@@ -1,4 +1,5 @@
 // Análisis musical: FFT, croma, tonalidad, tempo y emoción (valencia/activación).
+import { detectPitch } from './pitch.js';
 
 export function fft(re, im) {
   const n = re.length;
@@ -215,10 +216,15 @@ export function estimateEmotion({ mode, tempo, meanEnergy, meanBright }) {
   return { valence: +valence.toFixed(2), arousal: +arousal.toFixed(2), label };
 }
 
-/** Analizador en tiempo real para la pintura en vivo. */
+/**
+ * Analizador en tiempo real para la pintura en vivo.
+ * read() (≈60 veces/s) devuelve: energy, bass, mid, treble, centroid, onset, pitchClass
+ * y además chroma (copia), pitch (nota cantada estable), bpm, beat y db.
+ */
 export class LiveAnalyzer {
   constructor(ctx, source) {
     this.ctx = ctx;
+    this.source = source;
     this.node = ctx.createAnalyser();
     this.node.fftSize = 2048;
     this.node.smoothingTimeConstant = 0.6;
@@ -230,20 +236,50 @@ export class LiveAnalyzer {
     this.chroma = new Float32Array(12);
     this.fluxAvg = 0.01;
     this.peak = 0.05;
+    // Altura: historial para la mediana y nota estable con histéresis
+    this.pitchHist = [];
+    this.stableNote = null;
+    this.candNote = null;
+    this.candCount = 0;
+    this.pitchMiss = 0;
+    this.lastPitch = null;
+    // Tempo: envolvente de novedad en una rejilla fija de 50 Hz, ventana de 8 s
+    this.envDt = 0.02;
+    this.envLen = 400;
+    this.env = new Float32Array(this.envLen);
+    this.envPos = 0; // índice absoluto del próximo bin
+    this.envT0 = null;
+    this.binMax = 0;
+    this.bpm = 0;
+    this.bpmCand = 0;
+    this.bpmZero = 0;
+    this.lastTempoAt = 0;
+    this.nextBeat = Infinity;
+    this.lastBeat = -Infinity;
+    this.beatPeriod = 0;
   }
+
+  /** Desconecta el analizador de la fuente (la fuente la gestiona quien la creó). */
+  disconnect() {
+    try { this.source.disconnect(this.node); } catch { /* ya desconectado */ }
+    try { this.node.disconnect(); } catch { /* idem */ }
+  }
+
   read() {
     const n = this.node;
+    const sr = this.ctx.sampleRate;
     n.getFloatFrequencyData(this.freq);
     n.getFloatTimeDomainData(this.time);
     let rms = 0;
     for (const s of this.time) rms += s * s;
     rms = Math.sqrt(rms / this.time.length);
     this.peak = Math.max(rms, this.peak * 0.999, 0.01);
-    let flux = 0, bass = 0, mid = 0, treble = 0;
-    const binHz = this.ctx.sampleRate / n.fftSize;
+    let flux = 0, bass = 0, mid = 0, treble = 0, maxMag = 0;
+    const binHz = sr / n.fftSize;
     for (let k = 0; k < this.freq.length; k++) {
       const m = Number.isFinite(this.freq[k]) ? Math.pow(10, this.freq[k] / 20) : 0;
       this.mag[k] = m;
+      if (m > maxMag) maxMag = m;
       const d = m - this.prev[k];
       if (d > 0) flux += d;
       const f = k * binHz;
@@ -252,15 +288,190 @@ export class LiveAnalyzer {
     }
     const total = bass + mid + treble || 1;
     const onset = flux > this.fluxAvg * 1.8 && flux > 0.02;
+    const fluxRef = this.fluxAvg;
     this.fluxAvg = this.fluxAvg * 0.95 + flux * 0.05;
-    chromaFromSpectrum(this.mag, this.ctx.sampleRate, n.fftSize, this.chroma);
+    chromaFromSpectrum(this.mag, sr, n.fftSize, this.chroma);
     let pc = 0;
     for (let i = 1; i < 12; i++) if (this.chroma[i] > this.chroma[pc]) pc = i;
+    const energy = Math.min(1, rms / this.peak);
+    const db = rms > 1e-5 ? Math.max(-100, Math.min(0, 20 * Math.log10(rms))) : -100;
+
+    const pitch = this._pitch(maxMag, binHz);
+    const now = this.ctx.currentTime;
+    const strong = onset && energy > 0.45 && db > -50;
+    const beat = this._tempo(now, Math.max(0, flux - fluxRef), db, strong);
+
     return {
-      energy: Math.min(1, rms / this.peak),
+      energy,
       bass: bass / total, mid: mid / total, treble: treble / total,
-      centroid: spectralCentroid(this.mag, this.ctx.sampleRate, n.fftSize),
+      centroid: spectralCentroid(this.mag, sr, n.fftSize),
       onset, pitchClass: pc,
+      chroma: Float32Array.from(this.chroma),
+      pitch, bpm: this.bpm, beat, db,
     };
+  }
+
+  /** Altura con mediana de 5 lecturas e histéresis de nota. */
+  _pitch(maxMag, binHz) {
+    let raw = detectPitch(this.time, this.ctx.sampleRate);
+    // Fundamental ausente en el espectro → probablemente un acorde (el YIN halla el "bajo común")
+    if (raw && maxMag > 0) {
+      const k = Math.round(raw.hz / binHz);
+      let fm = 0;
+      for (let j = Math.max(1, k - 2); j <= Math.min(this.mag.length - 1, k + 2); j++) fm = Math.max(fm, this.mag[j]);
+      if (fm < maxMag * 0.05) raw = null;
+    }
+    const h = this.pitchHist;
+    h.push(raw && raw.clarity >= 0.75 ? raw : null);
+    if (h.length > 5) h.shift();
+    const valid = h.filter(Boolean);
+    if (valid.length < 3) {
+      if (++this.pitchMiss > 8) { this.stableNote = null; this.candCount = 0; }
+      return null;
+    }
+    this.pitchMiss = 0;
+    const med = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
+    const midi = med(valid.map((p) => p.midi));
+    const clarity = med(valid.map((p) => p.clarity));
+    const near = Math.round(midi);
+    if (this.stableNote === null) {
+      this.stableNote = near;
+    } else if (Math.abs(midi - this.stableNote) > 0.7) {
+      // Cambiar de nota solo si la nueva se mantiene unos fotogramas (no saltar por vibrato o glissando breve)
+      if (this.candNote === near) this.candCount++;
+      else { this.candNote = near; this.candCount = 1; }
+      if (this.candCount >= 3) { this.stableNote = near; this.candCount = 0; }
+    } else {
+      this.candCount = 0;
+    }
+    const note = this.stableNote;
+    return {
+      hz: 440 * Math.pow(2, (midi - 69) / 12),
+      midi,
+      clarity,
+      note,
+      cents: Math.max(-50, Math.min(50, Math.round((midi - note) * 100))),
+    };
+  }
+
+  /** Tempo por autocorrelación de la envolvente de novedad (8 s) + fase para marcar el pulso. */
+  _tempo(now, novelty, db, strongOnset) {
+    const dt = this.envDt, L = this.envLen;
+    if (this.envT0 === null) this.envT0 = now;
+    const v = db > -60 ? Math.log1p(novelty * 20) : 0;
+    let idx = Math.floor((now - this.envT0) / dt);
+    if (idx < this.envPos - 1) { // reloj que retrocede o se reinicia
+      this.envT0 = now; idx = 0; this.envPos = 0; this.env.fill(0);
+    }
+    // Rellenar los bins vencidos (máximo de la novedad caída en cada bin)
+    if (idx >= this.envPos) {
+      if (idx - this.envPos > L) { this.env.fill(0); this.envPos = idx - L; }
+      while (this.envPos < idx) { this.env[this.envPos % L] = this.binMax; this.binMax = 0; this.envPos++; }
+    }
+    this.binMax = Math.max(this.binMax, v);
+
+    if (now - this.lastTempoAt > 0.5 && this.envPos >= 4 / dt) {
+      this.lastTempoAt = now;
+      this._estimateTempo(now);
+    }
+
+    if (this.bpm > 0) {
+      if (now >= this.nextBeat) {
+        // Si nos quedamos muy atrás (pestaña en segundo plano), realinear sin disparar ráfagas
+        while (now - this.nextBeat > this.beatPeriod) this.nextBeat += this.beatPeriod;
+        this.lastBeat = this.nextBeat;
+        this.nextBeat += this.beatPeriod;
+        return true;
+      }
+      return false;
+    }
+    if (strongOnset && now - this.lastBeat > 0.25) { this.lastBeat = now; return true; }
+    return false;
+  }
+
+  _estimateTempo(now) {
+    const dt = this.envDt, L = this.envLen;
+    const count = Math.min(L, this.envPos);
+    const x = new Float32Array(count);
+    let mean = 0;
+    for (let i = 0; i < count; i++) { x[i] = this.env[(this.envPos - count + i) % L]; mean += x[i]; }
+    mean /= count;
+    let e0 = 0;
+    for (let i = 0; i < count; i++) { x[i] -= mean; e0 += x[i] * x[i]; }
+    if (e0 < 1e-3 || mean < 0.02) { this._setBpm(0); return; }
+    const ac = (lag) => {
+      let s = 0;
+      for (let i = 0; i + lag < count; i++) s += x[i] * x[i + lag];
+      return s / (count - lag);
+    };
+    const minLag = Math.floor(60 / 180 / dt), maxLag = Math.ceil(60 / 60 / dt);
+    const raw = new Float32Array(2 * maxLag + 2);
+    for (let l = minLag - 1; l <= Math.min(2 * maxLag + 1, count - 1); l++) raw[l] = ac(l);
+    const var0 = e0 / count;
+    let best = -1, bestScore = -Infinity;
+    for (let l = minLag; l <= maxLag; l++) {
+      // Refuerzo con el doble del periodo (compás) y preferencia perceptual cerca de 110 BPM
+      const s = raw[l] + 0.5 * raw[Math.min(2 * l, raw.length - 1)];
+      const bpm = 60 / (l * dt);
+      const w = Math.exp(-0.5 * (Math.log2(bpm / 110) / 0.8) ** 2);
+      if (s * w > bestScore) { bestScore = s * w; best = l; }
+    }
+    if (best < 0 || raw[best] / var0 < 0.12) { this._setBpm(0); return; }
+    // Interpolación parabólica del pico
+    const a = raw[best - 1], b = raw[best], c = raw[best + 1];
+    const den = a - 2 * b + c;
+    const lag = best + (den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0);
+    const bpm = Math.max(60, Math.min(180, 60 / (lag * dt)));
+    this._setBpm(bpm);
+    if (!this.bpm) return;
+
+    // Fase: desplazamiento que maximiza la novedad en los pulsos de los últimos segundos
+    const P = 60 / this.bpm / dt;
+    let bestPh = 0, bestSum = -Infinity;
+    for (let ph = 0; ph < P; ph++) {
+      let s = 0;
+      for (let k = 0; ; k++) {
+        const pos = count - 1 - ph - k * P;
+        if (pos < 0) break;
+        const i = Math.round(pos);
+        s += x[i] / (1 + 0.15 * k); // más peso a lo reciente
+      }
+      if (s > bestSum) { bestSum = s; bestPh = ph; }
+    }
+    const period = 60 / this.bpm;
+    const binEnd = this.envT0 + this.envPos * dt; // fin del último bin cerrado
+    let next = binEnd - (bestPh + 0.5) * dt;
+    while (next <= now) next += period;
+    const expected = this.lastBeat + period;
+    if (now - this.lastBeat < period * 2) {
+      // Ya hay pulso en marcha: corregir la fase con suavidad (sin saltarse ni duplicar pulsos)
+      let diff = (next - expected) % period;
+      if (diff > period / 2) diff -= period;
+      if (diff < -period / 2) diff += period;
+      next = expected + 0.35 * diff;
+    }
+    this.beatPeriod = period;
+    this.nextBeat = next;
+  }
+
+  _setBpm(bpm) {
+    if (!bpm) {
+      // Pocas estimaciones sin pulso seguidas (≈2 s) bastan para soltar el tempo
+      if (++this.bpmZero > 3) { this.bpm = 0; this.nextBeat = Infinity; this.bpmCand = 0; }
+      return;
+    }
+    this.bpmZero = 0;
+    if (this.bpm && Math.abs(bpm - this.bpm) / this.bpm < 0.05) {
+      this.bpm = this.bpm * 0.7 + bpm * 0.3;
+      this.bpmCand = 0;
+      return;
+    }
+    // Primer tempo o cambio de tempo: exigir dos estimaciones coherentes seguidas
+    if (this.bpmCand && Math.abs(bpm - this.bpmCand) / this.bpmCand < 0.05) {
+      this.bpm = (bpm + this.bpmCand) / 2;
+      this.bpmCand = 0;
+    } else {
+      this.bpmCand = bpm;
+    }
   }
 }

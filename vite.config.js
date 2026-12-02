@@ -9,7 +9,7 @@ const CSP = [
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://upload.wikimedia.org",
   "media-src 'self' blob:",
-  "connect-src 'self' https://api.anthropic.com https://fonts.googleapis.com https://fonts.gstatic.com",
+  "connect-src 'self' https://api.anthropic.com https://gleitz.github.io https://fonts.googleapis.com https://fonts.gstatic.com",
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",

@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión (salvo las llamadas a la IA).
-const CACHE = 'sinestesia-v3'; // súbelo en cada versión publicada
+const CACHE = 'sinestesia-v4'; // súbelo en cada versión publicada
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -144,8 +144,20 @@ export function analyzePainting(img) {
     };
   });
 
+  // Movimiento probable: luz, color, contraste y densidad de líneas
+  const meanContrast = cells.reduce((a, c) => a + c.contrast, 0) / cells.length;
+  let movement;
+  if (mono) movement = edgeDensity > 0.35 ? 'renacimiento' : 'minimalismo';
+  else if (meanL < 0.32 && meanContrast > 0.16) movement = 'barroco';
+  else if (meanS > 0.5 && edgeDensity < 0.18) movement = 'popart';
+  else if (meanS > 0.45 && edgeDensity > 0.35) movement = 'expresionismo';
+  else if (meanL > 0.55 && meanContrast < 0.14) movement = 'impresionismo';
+  else if (edgeDensity > 0.4) movement = 'postimpresionismo';
+  else movement = meanL < 0.45 ? 'romanticismo' : 'neoclasicismo';
+
   return {
     title: 'Lectura intuitiva',
+    movement,
     reading: `Predomina un matiz de ${Math.round(hue)}°, luz media ${(meanL * 100).toFixed(0)}% y saturación ${(meanS * 100).toFixed(0)}%. ` +
       `Eso sugiere ${keyName} a ${tempo} BPM.`,
     tempo, key: keyName, mode,

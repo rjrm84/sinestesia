@@ -5,6 +5,7 @@
 import { drawCaption } from '../paint/painter.js';
 import { compose, emotionFromText, EMOTIONS } from './emotion.js';
 import { renderScore } from '../audio/render.js';
+import { movementFromText } from './movements.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -57,14 +58,15 @@ export function scoreForPainting(comp) {
   const totalBeats = sections.reduce((a, s) => a + s.beats, 0);
   if (totalBeats > maxBeats) { const k = maxBeats / totalBeats; sections.forEach((s) => { s.beats = Math.max(2, Math.floor(s.beats * k)); }); }
   // La tonalidad (de Claude o del análisis) manda sobre el modo de la emoción
-  const score = compose({ emotion: main, sections, tempo, tonic, mode: minor ? 'eolico' : 'jonico', seed: comp.scenes.length * 31 + tempo });
+  const movement = comp.movement && movementFromText(comp.movement);
+  const score = compose({ emotion: main, sections, tempo, tonic, movement, mode: minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico', seed: comp.scenes.length * 31 + tempo });
   // Tiempos de cada escena (para la cámara)
   const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
   score.timeline.forEach((sec, k) => {
     const si = owner[k];
     if (si >= 0) { sceneTimes[si].t0 = Math.min(sceneTimes[si].t0, sec.t); sceneTimes[si].t1 = Math.max(sceneTimes[si].t1, sec.t + sec.dur); }
   });
-  return { score, scenes, sceneTimes, introEnd: score.timeline[1]?.t ?? 2, main };
+  return { score, scenes, sceneTimes, introEnd: score.timeline[1]?.t ?? 2, main, movement };
 }
 
 export class Tour {
@@ -85,9 +87,9 @@ export class Tour {
   }
 
   /** Compone y renderiza la música del cuadro (puede tardar unos segundos). */
-  async prepare(comp) {
+  async prepare(comp, onProgress) {
     const plan = scoreForPainting(comp);
-    plan.buffer = await renderScore(plan.score);
+    plan.buffer = await renderScore(plan.score, { onProgress });
     this.plan = plan;
     return plan;
   }
