@@ -35,6 +35,11 @@
         <a class="btn" href="#main" data-tab="tab-music">La música pinta</a>
         <a class="btn" href="#main" data-tab="tab-paint">El cuadro canta</a>
       </div>
+      <aside id="daily" class="daily" aria-labelledby="daily-title" hidden>
+        <p class="eyebrow" id="daily-title">Reto del día</p>
+        <p class="daily-what"></p>
+        <div class="row"><button id="daily-go" class="primary">Aceptar el reto</button><button id="daily-share" class="ghost">Compartir</button></div>
+      </aside>
     </div>
   </header>
 
@@ -72,6 +77,7 @@
           <button id="emo-play" class="primary big">2 · Componer y pintar ▶</button>
           <button id="emo-record">Componer, pintar y grabar ●</button>
           <button id="emo-stop" class="ghost" disabled>Detener ■</button>
+          <button id="emo-share" class="ghost" type="button">Compartir reto 🔗</button>
         </div>
         <div class="row downloads" id="emo-downloads"></div>
       </div>
@@ -111,6 +117,7 @@
           <button id="music-paint" class="primary" disabled>3 · Pintar ▶</button>
           <button id="music-record" disabled>Pintar y grabar video ●</button>
           <button id="music-stop" class="ghost" disabled>Detener ■</button>
+          <button id="music-share" class="ghost" type="button" disabled>Compartir reto 🔗</button>
         </div>
         <audio id="music-audio" controls hidden></audio>
         <div class="row downloads" id="music-downloads"></div>
@@ -152,6 +159,7 @@
           <button id="paint-play" class="primary" disabled>3 · Recorrer y tocar ▶</button>
           <button id="paint-record" disabled>Tocar y grabar video ●</button>
           <button id="paint-stop" class="ghost" disabled>Detener ■</button>
+          <button id="paint-share" class="ghost" type="button" disabled>Compartir reto 🔗</button>
         </div>
         <div class="row downloads" id="paint-downloads"></div>
       </div>
@@ -177,6 +185,12 @@
       <figure class="stage"><canvas id="live-canvas" width="1280" height="720" role="img" aria-label="Lienzo en vivo: pintura generada con el sonido del micrófono"></canvas></figure>
     </section>
   </main>
+
+  <section id="gallery" class="gallery-sec" aria-labelledby="gallery-title" hidden>
+    <h2 id="gallery-title">Tu galería</h2>
+    <p class="hint small">Tus últimas creaciones, guardadas solo en este dispositivo. Pulsa una para repetir el reto.</p>
+    <ul id="gallery-list" class="gallery-grid"></ul>
+  </section>
 
   <div id="status" class="status" role="status"></div>
 

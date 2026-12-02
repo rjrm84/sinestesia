@@ -11,7 +11,8 @@ import { renderScore } from './audio/render.js';
 import './ui/hero.js';
 import { initLive } from './ui/live.js';
 import { noteColor, chromaColor, rgbCss, NOTE_NAMES_ES } from './paint/notecolor.js';
-import { Recorder } from './recorder.js';
+import { Recorder, brandedCanvas } from './recorder.js';
+import { readChallenge, challengeUrl, dailyChallenge, shareLink, gallery, slug, tabForMode } from './growth.js';
 import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,7 @@ function setCanvasFormat(canvas, fmt) {
   canvas.closest('.stage').dataset.format = fmt;
 }
 function pngDownload(containerId, canvas, mode, title) {
-  canvas.toBlob((b) => b && addDownload(containerId, b, `sinestesia-${mode}-${stamp()}.png`, `Cuadro PNG${title ? ` «${title}»` : ''}`), 'image/png');
+  brandedCanvas(canvas).toBlob((b) => b && addDownload(containerId, b, `sinestesia-${mode}-${stamp()}.png`, `Cuadro PNG${title ? ` «${title}»` : ''}`), 'image/png');
 }
 function setBusy(ids, on) { ids.forEach((id) => { $(id).disabled = on; }); }
 
@@ -148,7 +149,7 @@ function renderEmotionNotes() {
   const chip = (x) => `<span>${esc(x)}</span>`;
   $('emo-notes').style.setProperty('--emo', d.color);
   $('emo-notes').innerHTML = `
-    <header><span class="emo-big" aria-hidden="true">${d.emoji}</span><div><h3>Las notas de la ${esc(d.label.toLowerCase())}${d.movement ? ` <em>${esc(d.movement.toLowerCase())}</em>` : ''}</h3><p>${esc(d.key)} · ${esc(d.tempo)}${d.era ? ` · ${esc(d.era)}` : ''}</p></div></header>
+    <header><span class="emo-big" aria-hidden="true">${d.emoji}</span><div><h3>Las notas de la ${esc(d.label.toLowerCase())}${d.movement ? ` <em>· ${esc(d.movement)}</em>` : ''}</h3><p>${esc(d.key)} · ${esc(d.tempo)}${d.era ? ` · ${esc(d.era)}` : ''}</p></div></header>
     <dl>
       <dt>Escala</dt><dd class="chips">${d.scale.map(chip).join('')}</dd>
       <dt>Intervalos firma</dt><dd class="chips">${d.intervals.map(chip).join('')}</dd>
@@ -223,12 +224,12 @@ async function startEmotion(record) {
     const c = emotionGraph();
     setCanvasFormat(eCanvas, $('emo-format').value);
     const dir = { ...emotionDirection(id, intensity), tempo, tonic: EMOTIONS[id].tonic, movement: movement ? MOVEMENTS[movement].paint : undefined };
-    if (movement) dir.title = `${EMOTIONS[id].label} ${MOVEMENTS[movement].label.toLowerCase()}`;
+    if (movement) dir.title = `${EMOTIONS[id].label} · ${MOVEMENTS[movement].label}`;
     emo.painter = new Painter(eCanvas, dir);
     eCanvas.setAttribute('aria-label', `Pintura: ${dir.title}`);
     $('emo-desc').textContent = `${dir.title}. ${dir.interpretation}`;
     emo.score = score;
-    if (record) emo.rec = new Recorder(eCanvas, emo.dest.stream); // si falla, no llega a sonar
+    if (record) emo.rec = new Recorder(eCanvas, emo.dest.stream, { endCard: { title: dir.title, cta: '¿Qué emoción eres tú? Pruébalo gratis' } }); // si falla, no llega a sonar
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.connect(emo.out);
@@ -236,7 +237,7 @@ async function startEmotion(record) {
     src.start(start);
     emo.src = src;
     $('emo-stop').disabled = false;
-    status(`${e.emoji} ${e.label}${movement ? ` ${MOVEMENTS[movement].label.toLowerCase()}` : ''}: ${describeEmotion(id, undefined, movement).key}, ${tempo} BPM. ${record ? 'Grabando…' : 'Pintando…'}`, 'busy');
+    status(`${e.emoji} ${e.label}${movement ? ` · ${MOVEMENTS[movement].label}` : ''}: ${describeEmotion(id, undefined, movement).key}, ${tempo} BPM. ${record ? 'Grabando…' : 'Pintando…'}`, 'busy');
     const nowEl = $('emo-now');
     nowEl.classList.add('on');
     const loop = () => {
@@ -282,6 +283,7 @@ async function finishEmotion(signed) {
       addDownload('emo-downloads', blob, `sinestesia-${emo.id}-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
     }
     if (emo.painter) pngDownload('emo-downloads', eCanvas, emo.id, emo.painter.dir.title);
+    if (signed && emo.painter) { gallery.add({ canvas: eCanvas, title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl() }); renderGallery(); }
     status(signed ? `Listo: «${emo.painter?.dir.title}». Descárgalo o compártelo.` : 'Detenido.');
   } finally {
     emo.busy = false;
@@ -313,6 +315,8 @@ $('music-file').addEventListener('change', (e) => {
   markSelected('music-library', null);
   $('music-title').value = '';
   music.movement = null;
+  music.pieceId = null;
+  $('music-share').disabled = true;
   useMusicFile(f);
 });
 
@@ -351,6 +355,8 @@ for (const piece of MUSIC) {
       const title = piece.author.startsWith('Original') ? `${piece.title} (${piece.genre}, original)` : `${piece.title} — ${piece.author}`;
       useMusicFile(file, title);
       music.movement = piece.movement;
+      music.pieceId = piece.id;
+      $('music-share').disabled = false;
     } catch (err) {
       status(`No pude generar la pieza: ${describeError(err)}`, 'error');
     } finally {
@@ -470,7 +476,7 @@ async function startMusic(record) {
       setBusy(M_BUTTONS, !music.direction || gen !== music.gen);
       return;
     }
-    if (record) music.rec = new Recorder(mCanvas, music.stream.stream);
+    if (record) music.rec = new Recorder(mCanvas, music.stream.stream, { endCard: { title: music.direction?.title, cta: '¿Qué cuadro pinta tu canción?' } });
     $('music-stop').disabled = false;
     status(record ? 'Pintando y grabando…' : 'Pintando…', 'busy');
     const loop = () => {
@@ -503,6 +509,7 @@ async function finishMusic(signed) {
       addDownload('music-downloads', blob, `sinestesia-musica-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
     }
     pngDownload('music-downloads', mCanvas, 'pintura', music.direction?.title);
+    if (signed) { gallery.add({ canvas: mCanvas, title: music.direction?.title, mode: 'musica', url: music.pieceId ? challengeUrl({ mode: 'musica', piece: music.pieceId }) : null }); renderGallery(); }
     status(signed ? `Cuadro terminado y firmado: «${music.direction?.title}».` : 'Detenido.');
   } finally {
     music.busy = false;
@@ -535,6 +542,8 @@ $('paint-file').addEventListener('change', (e) => {
   markSelected('paint-library', null);
   $('paint-hint').value = '';
   paint.movement = null;
+  paint.artSlug = null;
+  $('paint-share').disabled = true;
   usePainting(() => loadImage(f), f.name);
 });
 
@@ -548,6 +557,8 @@ for (const art of PAINTINGS) {
     markSelected('paint-library', b);
     $('paint-hint').value = art.hint;
     paint.movement = art.movement;
+    paint.artSlug = slug(art.title);
+    $('paint-share').disabled = false;
     usePainting(() => loadImageUrl(art.src), `${art.title} (${art.author})`);
   });
   $('paint-library').append(b);
@@ -666,7 +677,7 @@ async function startPaint(record) {
       },
       onEnd: () => { if (gen === paint.gen) finishPaint(true); },
     });
-    if (record) paint.rec = new Recorder(pCanvas, paint.tour.stream.stream);
+    if (record) paint.rec = new Recorder(pCanvas, paint.tour.stream.stream, { endCard: { title: paint.comp?.title, cta: '¿Cómo suena tu cuadro favorito?' } });
     $('paint-stop').disabled = false;
     status(record ? 'Recorriendo y grabando…' : 'Recorriendo el cuadro…', 'busy');
   } catch (err) {
@@ -688,6 +699,7 @@ async function finishPaint(done) {
       const { blob, ext } = await rec.stop();
       addDownload('paint-downloads', blob, `sinestesia-cuadro-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
     }
+    if (done && paint.comp) { gallery.add({ canvas: pCanvas, title: paint.comp.title, mode: 'cuadro', url: paint.artSlug ? challengeUrl({ mode: 'cuadro', art: paint.artSlug, movement: paint.comp.movement }) : null }); renderGallery(); }
     status(done ? 'Fin del recorrido.' : 'Detenido.');
   } finally {
     paint.busy = false;
@@ -720,6 +732,125 @@ for (const cv of [mCanvas, eCanvas]) {
   gr.addColorStop(0, '#1b1712'); gr.addColorStop(1, '#2a2119');
   g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
 }
+
+// =====================================================================
+// CRECIMIENTO: retos por enlace, reto del día, compartir y galería
+// =====================================================================
+function emotionChallengeUrl() {
+  return challengeUrl({
+    mode: 'emocion', emotion: emo.id, movement: $('emo-movement').value || undefined,
+    intensity: Number($('emo-intensity').value), seconds: Number($('emo-seconds').value), format: $('emo-format').value,
+  });
+}
+async function share(url, title) {
+  const r = await shareLink({ url, title: 'Sinestesia', text: `${title} · ¿Te atreves?` });
+  if (r === 'copied') status('Enlace del reto copiado. Pégalo en tu bio, en un comentario o en un mensaje.');
+  else if (r === 'failed') status(`Copia este enlace: ${url}`, 'error');
+}
+$('emo-share').addEventListener('click', () => {
+  const mv = $('emo-movement').value;
+  share(emotionChallengeUrl(), `${EMOTIONS[emo.id].emoji} ${EMOTIONS[emo.id].label}${mv ? ` · ${MOVEMENTS[mv].label}` : ''}`);
+});
+$('paint-share').addEventListener('click', () => {
+  if (!paint.artSlug) return;
+  const mv = $('paint-movement').value || paint.movement;
+  share(challengeUrl({ mode: 'cuadro', art: paint.artSlug, movement: mv, format: $('paint-format').value }), `Así suena «${paint.comp?.title || paint.artSlug}»`);
+});
+$('music-share').addEventListener('click', () => {
+  if (!music.pieceId) return;
+  const piece = MUSIC.find((p) => p.id === music.pieceId);
+  share(challengeUrl({ mode: 'musica', piece: music.pieceId }), `Si «${piece?.title}» fuera un cuadro`);
+});
+
+const waitFor = async (fn, ms = 20000) => { const t0 = performance.now(); while (!fn() && performance.now() - t0 < ms) await wait(150); return fn(); };
+
+/** Prepara la app para un reto (enlace, reto del día o galería). */
+async function applyChallenge(c) {
+  if (!c) return;
+  const tab = $(tabForMode(c.mode));
+  if (tab) selectTab(tab);
+  $('main').scrollIntoView({ behavior: 'auto' });
+  if (c.mode === 'emocion') {
+    const btn = EMOTIONS[c.emotion] && [...$('emo-wheel').children][EMOTION_IDS.indexOf(c.emotion)];
+    if (btn) selectEmotion(c.emotion, btn);
+    if (c.movement && MOVEMENTS[c.movement]) $('emo-movement').value = c.movement;
+    if (c.intensity) { $('emo-intensity').value = c.intensity; $('emo-int-out').textContent = `${Math.round(c.intensity * 100)}%`; }
+    if (c.seconds && [...$('emo-seconds').options].some((o) => Number(o.value) === c.seconds)) $('emo-seconds').value = String(c.seconds);
+    if (c.format) $('emo-format').value = c.format;
+    renderEmotionNotes();
+    const e = EMOTIONS[emo.id];
+    status(`Reto: ${e.emoji} ${e.label}${c.movement && MOVEMENTS[c.movement] ? ` · ${MOVEMENTS[c.movement].label}` : ''}. Pulsa «Componer y pintar».`);
+    $('emo-play').focus();
+  } else if (c.mode === 'cuadro') {
+    const idx = PAINTINGS.findIndex((a) => slug(a.title) === c.art);
+    if (idx < 0) { status('No encontré esa obra; elige una de la galería.'); return; }
+    if (c.format) $('paint-format').value = c.format;
+    [...$('paint-library').children][idx].click();
+    if (c.movement && MOVEMENTS[c.movement]) paint.movement = c.movement;
+    await waitFor(() => !$('paint-analyze').disabled);
+    $('paint-analyze').click();
+    await waitFor(() => !$('paint-play').disabled);
+    status(`Reto: así suena «${PAINTINGS[idx].title}». Pulsa «Recorrer y tocar».`);
+    $('paint-play').focus();
+  } else if (c.mode === 'musica') {
+    const idx = MUSIC.findIndex((p) => p.id === c.piece);
+    if (idx < 0) { status('No encontré esa pieza; elige una de la biblioteca.'); return; }
+    [...$('music-library').children][idx].click();
+    await waitFor(() => !$('music-analyze').disabled, 40000);
+    status(`Reto: ¿qué cuadro pinta «${MUSIC[idx].title}»? Pulsa «Escuchar e interpretar».`);
+    $('music-analyze').focus();
+  }
+}
+
+// Reto del día en la portada
+const daily = dailyChallenge({ EMOTION_IDS, MOVEMENT_IDS, PAINTINGS });
+{
+  let what;
+  if (daily.mode === 'emocion') {
+    const e = EMOTIONS[daily.emotion], m = MOVEMENTS[daily.movement];
+    what = `${e.emoji} ${e.label} · ${m.label} ${m.emoji}: compón y pinta la emoción de hoy.`;
+  } else {
+    const art = PAINTINGS.find((a) => slug(a.title) === daily.art);
+    what = `🖼️ ¿Cómo suena «${art.title}» (${art.author})? Escúchala en su época.`;
+  }
+  $('daily').querySelector('.daily-what').textContent = what;
+  $('daily').hidden = false;
+  $('daily-go').addEventListener('click', () => applyChallenge(daily));
+  $('daily-share').addEventListener('click', () => share(challengeUrl(daily), `Reto del día de Sinestesia: ${what}`));
+}
+
+// Galería personal
+function renderGallery() {
+  const items = gallery.list();
+  $('gallery').hidden = !items.length;
+  const ul = $('gallery-list');
+  ul.innerHTML = '';
+  const fmt = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
+  for (const it of items) {
+    const li = document.createElement('li');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'g-open';
+    const img = document.createElement('img');
+    img.src = it.thumb; img.alt = '';
+    const t = document.createElement('span'); t.className = 'g-t'; t.textContent = it.title;
+    const d = document.createElement('span'); d.className = 'g-d'; d.textContent = fmt.format(new Date(it.date));
+    open.append(img, t, d);
+    open.setAttribute('aria-label', `${it.title}${it.url ? ', repetir el reto' : ''}`);
+    open.addEventListener('click', () => { if (it.url) applyChallenge(readChallenge(new URL(it.url).search)); else status('Esta creación venía de un archivo tuyo; vuelve a subirlo para repetirla.'); });
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'g-del'; del.textContent = '✕';
+    del.setAttribute('aria-label', `Quitar «${it.title}» de la galería`);
+    del.addEventListener('click', () => { gallery.remove(it.id); renderGallery(); });
+    li.append(open, del);
+    ul.append(li);
+  }
+}
+renderGallery();
+
+// Si se abrió con un enlace de reto, dejar la app lista
+const incoming = readChallenge();
+if (incoming) applyChallenge(incoming);
 
 // ---------- PWA ----------
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

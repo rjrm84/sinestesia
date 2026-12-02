@@ -22,6 +22,16 @@ Los videos se exportan en **16:9, 9:16 (Reels/TikTok/Shorts) o 1:1**.
 - **El cuadro canta en su época**: la galería (y Claude) identifican el movimiento de la obra; puedes cambiarlo.
 - **Micrófono**: muestra la nota que cantas, su color, la afinación, el BPM y la intensidad.
 
+## Retos por enlace (para redes)
+
+Cada enlace abre la app lista para crear. Úsalos en la bio, en comentarios o en mensajes:
+
+- `https://rjrm84.github.io/sinestesia/?modo=emocion&emocion=tristeza&epoca=barroco&formato=v`
+- `https://rjrm84.github.io/sinestesia/?modo=cuadro&obra=la-noche-estrellada`
+- `https://rjrm84.github.io/sinestesia/?modo=musica&pieza=grieg`
+
+Emociones: `alegria, tristeza, incertidumbre, miedo, ira, calma, nostalgia, euforia, misterio, amor`. Épocas: `medieval, gotico, renacimiento, barroco, rococo, neoclasicismo, romanticismo, impresionismo, postimpresionismo, modernismo, expresionismo, cubismo, surrealismo, abstracto, ukiyoe, popart, minimalismo`. La portada muestra además un **reto del día** (igual para todos ese día) y cada video exportado lleva marca de agua y una pantalla final con el enlace.
+
 ## Cómo funciona
 
 ```
