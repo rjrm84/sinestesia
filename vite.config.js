@@ -6,6 +6,7 @@ const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' https://fonts.googleapis.com",
+  "style-src-attr 'unsafe-inline'", // colores calculados en atributos style (valores escapados, sin scripts)
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://upload.wikimedia.org",
   "media-src 'self' blob:",
