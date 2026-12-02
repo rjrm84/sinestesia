@@ -17,26 +17,70 @@
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
-  <header class="top">
-    <div class="brand">
-      <img src="./icons/icon.svg" alt="" width="32" height="32" />
-      <div>
-        <h1>Sinestesia</h1>
-        <p>La música pinta. Los cuadros suenan.</p>
+  <header class="hero" id="top">
+    <canvas id="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-bar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" width="32" height="32" />
+        <span>Sinestesia</span>
+      </div>
+      <button id="btn-settings" class="ghost" aria-haspopup="dialog">IA · Ajustes</button>
+    </div>
+    <div class="hero-copy">
+      <p class="eyebrow">Arte ↔ sonido · hecho en tu navegador</p>
+      <h1>La música pinta.<br /><em>Los cuadros cantan.</em></h1>
+      <p class="lede">Elige una emoción, una canción o un cuadro. Sinestesia compone con una orquesta, pinta en directo y te entrega el video listo para compartir.</p>
+      <div class="hero-cta">
+        <a class="btn primary" href="#main" data-tab="tab-emotion">Sentir una emoción</a>
+        <a class="btn" href="#main" data-tab="tab-music">La música pinta</a>
+        <a class="btn" href="#main" data-tab="tab-paint">El cuadro canta</a>
       </div>
     </div>
-    <button id="btn-settings" class="ghost" aria-haspopup="dialog">IA · Ajustes</button>
   </header>
 
   <nav aria-label="Modos"><div class="tabs" role="tablist" aria-label="Modos">
-    <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="true">Música → Pintura</button>
+    <button role="tab" id="tab-emotion" aria-controls="panel-emotion" aria-selected="true"><span aria-hidden="true">✦</span> Emoción</button>
+    <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" tabindex="-1">Música → Pintura</button>
     <button role="tab" id="tab-paint" aria-controls="panel-paint" aria-selected="false" tabindex="-1">Pintura → Música</button>
     <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="false" tabindex="-1">En vivo · micrófono</button>
   </div></nav>
 
   <main id="main">
+    <!-- EMOCIÓN → MÚSICA + PINTURA -->
+    <section id="panel-emotion" role="tabpanel" aria-labelledby="tab-emotion" class="panel">
+      <div class="controls">
+        <section aria-labelledby="emo-title">
+          <h2 id="emo-title">1 · ¿Qué quieres sentir?</h2>
+          <div id="emo-wheel" class="emo-wheel" role="radiogroup" aria-label="Emociones"></div>
+        </section>
+        <div class="row">
+          <label class="field grow"><span>Intensidad <output id="emo-int-out">80%</output></span>
+            <input id="emo-intensity" type="range" min="0.3" max="1" step="0.05" value="0.8" />
+          </label>
+          <label class="field inline"><span>Duración</span>
+            <select id="emo-seconds"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option></select>
+          </label>
+          <label class="field inline"><span>Formato</span>
+            <select id="emo-format"><option value="v">Vertical 9:16</option><option value="h">Horizontal 16:9</option><option value="s">Cuadrado 1:1</option></select>
+          </label>
+        </div>
+        <article id="emo-notes" class="emo-notes" aria-live="polite"></article>
+        <div class="row actions">
+          <button id="emo-play" class="primary big">2 · Componer y pintar ▶</button>
+          <button id="emo-record">Componer, pintar y grabar ●</button>
+          <button id="emo-stop" class="ghost" disabled>Detener ■</button>
+        </div>
+        <div class="row downloads" id="emo-downloads"></div>
+      </div>
+      <figure class="stage" data-format="v">
+        <canvas id="emo-canvas" width="720" height="1280" role="img" aria-label="Lienzo de la emoción" aria-describedby="emo-desc"></canvas>
+        <figcaption id="emo-desc" class="sr-only">Elige una emoción y pulsa «Componer y pintar».</figcaption>
+        <div id="emo-now" class="now-playing" aria-hidden="true"><span class="chord"></span><span class="meter"><i></i></span></div>
+      </figure>
+    </section>
+
     <!-- MÚSICA → PINTURA -->
-    <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" class="panel">
+    <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" class="panel" hidden>
       <div class="controls">
         <section class="library" aria-labelledby="music-lib-title">
           <h2 id="music-lib-title">1 · Elige una pieza de la biblioteca</h2>

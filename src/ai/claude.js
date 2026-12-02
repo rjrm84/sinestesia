@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ELEMENTS } from '../paint/scene.js';
 import { STYLE_NAMES } from '../paint/painter.js';
+import { EMOTION_IDS } from '../compose/emotion.js';
 
 const KEY = 'sinestesia.apiKey';
 const MODEL = 'sinestesia.model';
@@ -80,7 +81,7 @@ const COMPOSITION_SCHEMA = {
       description: '4 a 7 escenas en el orden en que la mirada debe recorrer el cuadro',
       items: {
         type: 'object', additionalProperties: false,
-        required: ['name', 'description', 'bbox', 'mood', 'chords', 'beats', 'intensity', 'brightness'],
+        required: ['name', 'description', 'bbox', 'mood', 'emotion', 'chords', 'beats', 'intensity', 'brightness'],
         properties: {
           name: { type: 'string' },
           description: { type: 'string', description: 'Una frase breve que se mostrará como subtítulo' },
@@ -90,9 +91,10 @@ const COMPOSITION_SCHEMA = {
             properties: { x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' } },
           },
           mood: { type: 'string' },
+          emotion: { type: 'string', enum: EMOTION_IDS, description: 'Emoción dominante de la escena; define timbres, intervalos y percusión' },
           chords: { type: 'array', items: { type: 'string' }, description: '2 a 6 acordes en cifrado americano: C, Am, Fmaj7, G7, Dm7, Bdim, Esus4, Cadd9' },
           beats: { type: 'integer', description: 'Duración en pulsos (8 a 32)' },
-          intensity: { type: 'number', description: '0..1' },
+          intensity: { type: 'number', description: '0..1. Diseña un arco dramático: una sola escena con 0.9-1 (el clímax), el resto por debajo' },
           brightness: { type: 'number', description: '0..1' },
         },
       },
@@ -162,7 +164,9 @@ const COMPOSER_SYSTEM =
   'Eres un compositor que lee cuadros. Miras la imagen, reconoces la obra si es conocida (por ejemplo, Melencolia I de Durero) ' +
   'y su iconografía, y decides qué música sonaría mientras la mirada la recorre. Divide el cuadro en escenas: cada una es ' +
   'una región concreta (bbox normalizado preciso sobre la figura u objeto), con acordes que expresen lo que ves. ' +
-  'Ordena las escenas como un relato visual. Escribe en español.';
+  'Ordena las escenas como un relato visual con arco dramático: presentación, tensión creciente, un clímax claro y un desenlace. ' +
+  'Elige los acordes por emoción: tristeza con bajos descendentes y 6ª menor; incertidumbre con sus2/sus4, tritono y m7b5; ' +
+  'miedo con bII y disminuidos; alegría y euforia con I–V–vi–IV y bVII; amor con maj7 y ii–V–I. Escribe en español.';
 
 export async function readPainting(base64Jpeg, hint) {
   const comp = await ask(

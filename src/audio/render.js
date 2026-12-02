@@ -1,0 +1,45 @@
+// Renderizado sin tiempo real: partitura → AudioBuffer (con la orquesta) → WAV si hace falta.
+// Renderizar primero y reproducir después evita cortes aunque la pieza tenga miles de notas.
+
+import { Orchestra } from './orchestra.js';
+import { schedule } from '../compose/emotion.js';
+
+export const RENDER_RATE = 22050; // sobra para estos timbres y es ~4× más rápido que 44.1 kHz
+
+/** @param {{events: Array, duration: number}} score */
+export async function renderScore(score, { sampleRate = RENDER_RATE } = {}) {
+  const seconds = Math.min(150, score.duration + 1);
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const orch = new Orchestra(ctx);
+  schedule(orch, score);
+  return normalize(await ctx.startRendering());
+}
+
+function normalize(buffer, target = 0.92) {
+  let peak = 0.0001;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+  }
+  const k = target / peak;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] *= k;
+  }
+  return buffer;
+}
+
+export function bufferToWavFile(buffer, name = 'sinestesia.wav') {
+  const chs = [buffer.getChannelData(0), buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0)];
+  const n = buffer.length, sr = buffer.sampleRate;
+  const out = new DataView(new ArrayBuffer(44 + n * 4));
+  const w = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true);
+  w(36, 'data'); out.setUint32(40, n * 4, true);
+  for (let i = 0, o = 44; i < n; i++) {
+    for (const c of chs) { out.setInt16(o, Math.max(-1, Math.min(1, c[i])) * 32767, true); o += 2; }
+  }
+  return new File([out.buffer], name, { type: 'audio/wav' });
+}

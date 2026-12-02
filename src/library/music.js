@@ -4,7 +4,8 @@
 // Cada pieza se "toca" en un OfflineAudioContext y se convierte en un WAV que entra
 // al mismo flujo que una canción subida por el usuario.
 
-import { Synth, parseChord } from '../compose/synth.js';
+import { parseChord } from '../compose/synth.js';
+import { renderScore, bufferToWavFile } from '../audio/render.js';
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** "C#4" → 61 */
@@ -21,16 +22,41 @@ function seq(str) {
   });
 }
 
-/** Partitura: registra llamadas al sintetizador con su tiempo para conocer la duración antes de renderizar. */
+/**
+ * Partitura por "roles" (piano, pad, bass, lead, bell): cada pieza decide qué instrumento
+ * de la orquesta toca cada rol, así dos piezas nunca suenan igual.
+ */
 class Score {
-  constructor() { this.calls = []; this.end = 0; }
-  add(method, t, dur, ...args) { this.calls.push([method, t, args]); this.end = Math.max(this.end, t + dur); }
-  piano(m, t, dur = 1, gain = 0.12) { this.add('piano', t, dur + 1.5, m, dur, gain); }
-  pad(m, t, dur, gain = 0.03, cutoff = 1800) { this.add('pad', t, dur + 1.2, m, dur, gain, cutoff); }
-  bass(m, t, dur, gain = 0.14, type = 'triangle') { this.add('bass', t, dur + 0.6, m, dur, gain, type); }
-  lead(m, t, dur, gain = 0.06, type = 'square') { this.add('lead', t, dur + 0.5, m, dur, gain, type); }
-  bell(m, t, gain = 0.05) { this.add('bell', t, 2.3, m, gain); }
-  drum(kind, t, gain = 1) { this.add('drum', t, 0.4, kind, gain); }
+  constructor(orch = {}) {
+    this.orch = { piano: 'piano', pad: 'strings', bass: 'cello', lead: 'violin', bell: 'celesta', ...orch };
+    this.events = [];
+    this.end = 0;
+  }
+  note(inst, m, t, dur, vel, tail = 1) {
+    this.events.push({ k: 'n', inst, midi: m, t, dur, vel: Math.max(0.05, Math.min(1, vel)) });
+    this.end = Math.max(this.end, t + dur + tail);
+  }
+  piano(m, t, dur = 1, gain = 0.12) { this.note(this.orch.piano, m, t, dur, gain * 6, 1.5); }
+  pad(m, t, dur, gain = 0.03) { this.note(this.orch.pad, m, t, dur, gain * 20, 1.2); }
+  bass(m, t, dur, gain = 0.14) { this.note(this.orch.bass, m, t, dur, gain * 5, 0.6); }
+  lead(m, t, dur, gain = 0.06) { this.note(this.orch.lead, m, t, dur, gain * 12, 0.5); }
+  bell(m, t, gain = 0.05) { this.note(this.orch.bell, m, t, 1, gain * 12, 2); }
+  play(inst, m, t, dur, vel = 0.7) { this.note(inst, m, t, dur, vel, 1); }
+  drum(kind, t, gain = 1) {
+    this.events.push({ k: 'h', kind: kind === 'open' ? 'openhat' : kind, t, vel: Math.min(1, 0.75 * gain) });
+    this.end = Math.max(this.end, t + 0.5);
+  }
+  hit(kind, t, vel = 0.9, midi) { this.events.push({ k: 'h', kind, t, vel, midi }); this.end = Math.max(this.end, t + 3); }
+  roll(kind, t, dur, from = 0.1, to = 0.9, midi) { this.events.push({ k: 'r', kind, t, dur, from, to, midi }); this.end = Math.max(this.end, t + dur + 1); }
+  /** Línea con un instrumento concreto de la orquesta (coro, metales…). */
+  voice(inst, str, t0, beat, vel = 0.6, legato = 1) {
+    let t = t0;
+    for (const ev of seq(str)) {
+      for (const n of ev.notes) this.play(inst, n, t, ev.beats * beat * legato, vel);
+      t += ev.beats * beat;
+    }
+    return t;
+  }
   /** Toca una secuencia con una voz; devuelve el tiempo final. */
   line(str, t0, beat, voice = 'piano', gain, legato = 1) {
     let t = t0;
@@ -43,22 +69,6 @@ class Score {
   chordNotes(name, base = 48) {
     const { root, intervals } = parseChord(name);
     return intervals.map((iv) => base + root + iv);
-  }
-}
-
-function replay(score, synth) {
-  for (const [method, t, a] of score.calls) {
-    switch (method) {
-      case 'piano': synth.piano(a[0], t, a[1], a[2]); break;
-      case 'pad':
-        for (const d of [-6, 6]) synth.note({ midi: a[0], t, dur: a[1], type: 'sawtooth', gain: a[2], attack: 0.5, release: 1.2, cutoff: a[3], detune: d });
-        break;
-      case 'bass': synth.note({ midi: a[0], t, dur: a[1], type: a[3], gain: a[2], attack: 0.01, release: 0.15, cutoff: 900, wet: 0.1 }); break;
-      case 'lead': synth.note({ midi: a[0], t, dur: a[1], type: a[3], gain: a[2], attack: 0.01, release: 0.2, cutoff: 3200, wet: 0.6 }); break;
-      case 'bell': synth.bell(a[0], t, a[1]); break;
-      case 'drum': synth.drum(a[0], t, a[1]); break;
-      default: break;
-    }
   }
 }
 
@@ -108,6 +118,7 @@ function bachPrelude(sc) {
     t += 16 * s16;
   }
   for (const n of ['C2', 'C3', 'E4', 'G4', 'C5']) sc.piano(midi(n), t, beat * 4, 0.1);
+  ['C3', 'G3', 'E4'].forEach((n) => sc.play('strings', midi(n), t, beat * 5, 0.35));
 }
 
 function gymnopedie(sc) {
@@ -144,13 +155,21 @@ function odeToJoy(sc) {
   let t = 0.2;
   for (let rep = 0; rep < 2; rep++) {
     const start = t;
-    t = sc.line(mel, t, beat, 'piano', rep ? 0.14 : 0.12);
+    t = sc.line(mel, t, beat, rep ? 'lead' : 'piano', rep ? 0.07 : 0.12);
+    if (rep) {
+      sc.voice('choir', mel, start, beat, 0.6);
+      sc.roll('cymbal', start - beat * 4, beat * 4, 0.05, 0.85);
+      sc.roll('timpani', start - beat * 2, beat * 2, 0.2, 0.9, midi('G2'));
+      sc.hit('crash', start, 1);
+    }
     chords.forEach((c, i) => {
       const notes = sc.chordNotes(c, 48);
       const tb = start + i * 4 * beat;
       sc.bass(notes[0] - 12, tb, beat * 4, 0.12);
-      if (rep) for (let k = 0; k < 4; k++) notes.forEach((n) => sc.piano(n, tb + k * beat, beat * 0.8, 0.04));
-      else notes.forEach((n) => sc.pad(n, tb, beat * 4, 0.012));
+      if (rep) {
+        notes.forEach((n) => sc.play('brass', n, tb, beat * 3.6, 0.65));
+        sc.hit('timpani', tb, 0.8, notes[0] - 12);
+      } else notes.forEach((n) => sc.pad(n, tb, beat * 4, 0.02));
     });
   }
 }
@@ -166,9 +185,10 @@ function canon(sc) {
       const tb = t + i * 2 * beat;
       sc.piano(notes[0] - 12, tb, beat * 2, 0.11);
       notes.forEach((n) => sc.pad(n + 12, tb, beat * 2, 0.01, 1400));
-      if (cyc === 2) [0, 1, 2, 1].forEach((k, j) => sc.piano(notes[k] + 24, tb + (j * beat) / 2, beat / 2, 0.06));
+      if (cyc === 2) [0, 1, 2, 1].forEach((k, j) => sc.play('harp', notes[k] + 24, tb + (j * beat) / 2, beat, 0.5));
     });
-    if (cyc >= 1) sc.line(upper, t, beat, 'piano', 0.1);
+    if (cyc === 1) sc.line(upper, t, beat, 'piano', 0.1);
+    if (cyc === 2) sc.voice('violin', upper.replace(/(\d)\//g, (m, o) => `${Number(o) + 1}/`), t, beat, 0.7);
     t += 16 * beat;
   }
   ['D3', 'F#4', 'D5'].forEach((n) => sc.piano(midi(n), t, beat * 4, 0.1));
@@ -185,10 +205,16 @@ function mountainKing(sc) {
     const start = t;
     t = sc.line(line, t, beat, 'piano', 0.12 + rep * 0.015, 0.7);
     if (rep >= 1) sc.line(octave(line, -1), start, beat, 'bass', 0.1, 0.6);
-    if (rep >= 3) for (let k = 0; k < 16; k++) sc.drum(k % 2 ? 'snare' : 'kick', start + k * beat, 0.8);
+    if (rep >= 3) {
+      for (let k = 0; k < 16; k++) sc.hit(k % 2 ? 'snare' : 'timpani', start + k * beat, 0.75, midi('B1'));
+      sc.voice('brass', line, start, beat, 0.75, 0.6);
+    }
+    if (rep === 4) sc.roll('cymbal', t - beat * 4, beat * 4, 0.1, 1);
   }
-  sc.drum('kick', t, 1.3);
-  ['B1', 'B2', 'F#3', 'B3', 'D4'].forEach((n) => sc.piano(midi(n), t, 2, 0.13));
+  sc.hit('crash', t, 1);
+  sc.hit('timpani', t, 1, midi('B1'));
+  ['B1', 'B2', 'F#3', 'B3', 'D4'].forEach((n) => sc.play('brass', midi(n), t, 1.6, 0.95));
+  ['B2', 'F#3', 'B3', 'D4'].forEach((n) => sc.play('strings', midi(n), t, 2, 0.8));
 }
 
 function kleineNachtmusik(sc) {
@@ -231,7 +257,9 @@ function groove(sc, { bpm, bars, chords, pattern, swing = 0, bass, comp, scale, 
         if (R() < 0.35) continue;
         deg = Math.max(0, Math.min(scale.length - 1, deg + Math.round((R() - 0.5) * 4)));
         const len = R() < 0.3 ? 1 : 0.5;
-        sc[leadVoice](scale[deg], tb + (k * beat) / 2 + (k % 2 ? (swing * beat) / 4 : 0), beat * len, leadGain);
+        const tl = tb + (k * beat) / 2 + (k % 2 ? (swing * beat) / 4 : 0);
+        if (leadVoice === 'bell') sc.bell(scale[deg], tl, leadGain);
+        else sc[leadVoice](scale[deg], tl, beat * len, leadGain);
       }
     }
   }
@@ -325,48 +353,26 @@ function reggaeton(sc) {
 }
 
 export const MUSIC = [
-  { id: 'bach', title: 'Preludio en Do mayor, BWV 846', author: 'J. S. Bach (1722)', genre: 'Barroco', compose: bachPrelude },
-  { id: 'gymnopedie', title: 'Gymnopédie n.º 1', author: 'Erik Satie (1888)', genre: 'Impresionismo', compose: gymnopedie },
-  { id: 'elisa', title: 'Para Elisa', author: 'L. van Beethoven (1810)', genre: 'Clásico', compose: furElise },
-  { id: 'alegria', title: 'Himno de la alegría', author: 'L. van Beethoven (1824)', genre: 'Sinfónico', compose: odeToJoy },
-  { id: 'canon', title: 'Canon en Re', author: 'Johann Pachelbel (c. 1680)', genre: 'Barroco', compose: canon },
-  { id: 'grieg', title: 'En la gruta del rey de la montaña', author: 'Edvard Grieg (1875)', genre: 'Romántico', compose: mountainKing },
-  { id: 'mozart', title: 'Eine kleine Nachtmusik', author: 'W. A. Mozart (1787)', genre: 'Clásico', compose: kleineNachtmusik },
-  { id: 'lofi', title: 'Lluvia en la ventana', author: 'Original Sinestesia', genre: 'Lo-fi hip hop', compose: lofi },
-  { id: 'techno', title: 'Pulso de neón', author: 'Original Sinestesia', genre: 'Techno', compose: techno },
-  { id: 'bossa', title: 'Tarde en Ipanema imaginaria', author: 'Original Sinestesia', genre: 'Bossa nova', compose: bossa },
-  { id: 'blues', title: 'Blues del ferrocarril', author: 'Original Sinestesia', genre: 'Blues', compose: blues },
-  { id: 'ambient', title: 'Respiración de nubes', author: 'Original Sinestesia', genre: 'Ambient', compose: ambient },
-  { id: 'rock', title: 'Carretera eléctrica', author: 'Original Sinestesia', genre: 'Rock', compose: rock },
-  { id: 'reggaeton', title: 'Dembow de medianoche', author: 'Original Sinestesia', genre: 'Reguetón', compose: reggaeton },
+  { id: 'bach', orch: { piano: 'piano' }, title: 'Preludio en Do mayor, BWV 846', author: 'J. S. Bach (1722)', genre: 'Barroco', compose: bachPrelude },
+  { id: 'gymnopedie', orch: { piano: 'piano' }, title: 'Gymnopédie n.º 1', author: 'Erik Satie (1888)', genre: 'Impresionismo', compose: gymnopedie },
+  { id: 'elisa', orch: { piano: 'piano' }, title: 'Para Elisa', author: 'L. van Beethoven (1810)', genre: 'Clásico', compose: furElise },
+  { id: 'alegria', orch: { piano: 'strings', lead: 'brass', bass: 'contrabass', pad: 'strings' }, title: 'Himno de la alegría', author: 'L. van Beethoven (1824)', genre: 'Sinfónico', compose: odeToJoy },
+  { id: 'canon', orch: { piano: 'cello', pad: 'strings' }, title: 'Canon en Re', author: 'Johann Pachelbel (c. 1680)', genre: 'Barroco', compose: canon },
+  { id: 'grieg', orch: { piano: 'pizzicato', bass: 'contrabass' }, title: 'En la gruta del rey de la montaña', author: 'Edvard Grieg (1875)', genre: 'Romántico', compose: mountainKing },
+  { id: 'mozart', orch: { piano: 'strings', lead: 'violin', bass: 'cello' }, title: 'Eine kleine Nachtmusik', author: 'W. A. Mozart (1787)', genre: 'Clásico', compose: kleineNachtmusik },
+  { id: 'lofi', orch: { piano: 'epiano', bass: 'contrabass' }, title: 'Lluvia en la ventana', author: 'Original Sinestesia', genre: 'Lo-fi hip hop', compose: lofi },
+  { id: 'techno', orch: { pad: 'synthpad', bass: 'subbass', bell: 'synthlead' }, title: 'Pulso de neón', author: 'Original Sinestesia', genre: 'Techno', compose: techno },
+  { id: 'bossa', orch: { piano: 'guitar', bass: 'contrabass' }, title: 'Tarde en Ipanema imaginaria', author: 'Original Sinestesia', genre: 'Bossa nova', compose: bossa },
+  { id: 'blues', orch: { piano: 'organ', bass: 'contrabass', lead: 'guitar' }, title: 'Blues del ferrocarril', author: 'Original Sinestesia', genre: 'Blues', compose: blues },
+  { id: 'ambient', orch: { pad: 'synthpad', bell: 'celesta' }, title: 'Respiración de nubes', author: 'Original Sinestesia', genre: 'Ambient', compose: ambient },
+  { id: 'rock', orch: { lead: 'synthlead', bass: 'subbass' }, title: 'Carretera eléctrica', author: 'Original Sinestesia', genre: 'Rock', compose: rock },
+  { id: 'reggaeton', orch: { piano: 'epiano', bass: 'subbass', bell: 'synthlead' }, title: 'Dembow de medianoche', author: 'Original Sinestesia', genre: 'Reguetón', compose: reggaeton },
 ];
 
-/** Renderiza una pieza de la biblioteca a un File WAV. */
-// 22.05 kHz: sobra para estos timbres y renderiza ~4× más rápido que a 44.1 kHz
-export async function renderPiece(piece, sampleRate = 22050) {
-  const score = new Score();
+/** Renderiza una pieza de la biblioteca con la orquesta y la devuelve como File WAV. */
+export async function renderPiece(piece) {
+  const score = new Score(piece.orch);
   piece.compose(score);
-  const seconds = Math.min(120, score.end + 1.5);
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
-  replay(score, new Synth(ctx));
-  const buffer = await ctx.startRendering();
-  return new File([encodeWav(buffer)], `${piece.id}.wav`, { type: 'audio/wav' });
-}
-
-function encodeWav(buffer) {
-  const chs = [buffer.getChannelData(0), buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0)];
-  let peak = 0.001;
-  for (const c of chs) for (let i = 0; i < c.length; i++) peak = Math.max(peak, Math.abs(c[i]));
-  const k = 0.9 / peak;
-  const n = buffer.length, sr = buffer.sampleRate;
-  const out = new DataView(new ArrayBuffer(44 + n * 4));
-  const w = (o, s) => [...s].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
-  w(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt ');
-  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true);
-  out.setUint32(24, sr, true); out.setUint32(28, sr * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true);
-  w(36, 'data'); out.setUint32(40, n * 4, true);
-  for (let i = 0, o = 44; i < n; i++) {
-    for (const c of chs) { out.setInt16(o, Math.max(-1, Math.min(1, c[i] * k)) * 32767, true); o += 2; }
-  }
-  return out.buffer;
+  const buffer = await renderScore({ events: score.events, duration: score.end + 0.5 });
+  return bufferToWavFile(buffer, `${piece.id}.wav`);
 }

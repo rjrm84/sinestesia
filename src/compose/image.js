@@ -131,6 +131,12 @@ export function analyzePainting(img) {
         w: Math.min(1, bw * 1.6), h: Math.min(1, bh * 1.6),
       },
       mood: cell.light > 0.5 ? 'esperanza' : 'introspección',
+      // Emoción de la región: luz × color × movimiento
+      emotion: cell.light < 0.3
+        ? (intensity > 0.55 ? 'miedo' : mono ? 'tristeza' : 'misterio')
+        : cell.light > 0.6
+          ? (cell.sat > 0.35 ? (intensity > 0.6 ? 'euforia' : 'alegria') : 'calma')
+          : (intensity > 0.6 ? (mode === 'minor' ? 'incertidumbre' : 'amor') : mode === 'minor' ? 'nostalgia' : 'calma'),
       chords: prog.map((p) => chordName(tonic, deg[p], cell.sat < 0.3, flats)),
       beats: 16,
       intensity: +intensity.toFixed(2),

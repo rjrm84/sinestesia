@@ -5,7 +5,7 @@ const QUALITIES = [
   ['maj7', [0, 4, 7, 11]], ['m7b5', [0, 3, 6, 10]], ['m7', [0, 3, 7, 10]],
   ['dim', [0, 3, 6]], ['aug', [0, 4, 8]], ['sus4', [0, 5, 7]], ['sus2', [0, 2, 7]],
   ['add9', [0, 4, 7, 14]], ['m9', [0, 3, 7, 10, 14]], ['9', [0, 4, 7, 10, 14]],
-  ['7', [0, 4, 7, 10]], ['m', [0, 3, 7]], ['', [0, 4, 7]],
+  ['7', [0, 4, 7, 10]], ['5', [0, 7, 12]], ['m', [0, 3, 7]], ['', [0, 4, 7]],
 ];
 
 /** "F#m7" → { root: 6, intervals: [0,3,7,10], name } */
@@ -14,7 +14,9 @@ export function parseChord(name) {
   if (!m) return { root: 0, intervals: [0, 4, 7], name: 'C' };
   let root = PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
   root = (root + 12) % 12;
-  const rest = m[3].replace(/^min/, 'm').replace(/^maj(?!7)/, '').replace(/\/.*$/, '');
+  // Normaliza variantes frecuentes: C(add9), Cmaj9, Asus, E5, C+, Cm6…
+  const rest = m[3].replace(/[()\s]/g, '').replace(/\/.*$/, '').replace(/^min/, 'm').replace(/^maj(9|11|13)/, 'maj7')
+    .replace(/^maj(?!7)/, '').replace(/^sus$/, 'sus4').replace(/^\+/, 'aug').replace(/^m(6|11|13)/, 'm7').replace(/^(6|13)/, 'add9');
   const q = QUALITIES.find(([k]) => rest === k) || QUALITIES.find(([k]) => k && rest.startsWith(k)) || QUALITIES.at(-1);
   return { root, intervals: q[1], name };
 }

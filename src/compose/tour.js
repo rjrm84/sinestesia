@@ -1,10 +1,23 @@
-// Recorrido del cuadro: la cámara viaja escena por escena mientras suenan sus acordes.
+// Recorrido del cuadro: la cámara viaja escena por escena mientras la orquesta "canta" el cuadro.
+// La música se compone con el motor de emociones (cada escena tiene su emoción y sus acordes),
+// se renderiza sin tiempo real y luego se reproduce sincronizada con la cámara.
 
-import { lightProfile } from './image.js';
 import { drawCaption } from '../paint/painter.js';
+import { compose, emotionFromText, EMOTIONS } from './emotion.js';
+import { renderScore } from '../audio/render.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
+
+const NOTE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11, DO: 0, RE: 2, MI: 4, FA: 5, SOL: 7, LA: 9, SI: 11 };
+/** "Re menor", "F# minor", "Sol♭ mayor" → { tonic, minor } */
+function parseKey(key = '', mode) {
+  const m = /^\s*(do|re|mi|fa|sol|la|si|[a-g])\s*([#♯b♭]|sostenido|bemol)?/i.exec(key);
+  let tonic = m ? NOTE_PC[m[1].toUpperCase()] : 2;
+  if (m && m[2]) tonic += /[#♯]|sost/i.test(m[2]) ? 1 : -1;
+  const minor = mode ? mode === 'minor' : /menor|minor|m\b/i.test(key);
+  return { tonic: ((tonic % 12) + 12) % 12, minor };
+}
 
 /** Ajusta un bbox normalizado a la proporción del lienzo, en píxeles de la imagen. */
 function fitRect(img, bbox, aspect) {
@@ -17,110 +30,155 @@ function fitRect(img, bbox, aspect) {
   return { x: Math.min(iw - w, Math.max(0, cx - w / 2)), y: Math.min(ih - h, Math.max(0, cy - h / 2)), w, h };
 }
 
+/** Partitura completa del cuadro a partir de la composición (de Claude o heurística). */
+export function scoreForPainting(comp) {
+  const { tonic, minor } = parseKey(comp.key, comp.mode);
+  const fallback = minor ? 'tristeza' : 'calma';
+  const scenes = comp.scenes.map((s) => ({ ...s, emotionId: emotionFromText(s.emotion || '') || emotionFromText(s.mood || '') || fallback }));
+  // Emoción dominante: la de la escena más intensa
+  const main = scenes.reduce((a, b) => ((b.intensity ?? 0.5) > (a.intensity ?? 0.5) ? b : a), scenes[0]).emotionId;
+  const sections = [];
+  const owner = []; // índice de escena de cada sección (-1 = introducción)
+  const first = scenes[0]?.chords?.[0] || (minor ? 'Am' : 'C');
+  sections.push({ chordName: first, beats: 4, level: 0.15, emotion: scenes[0]?.emotionId }); owner.push(-1);
+  scenes.forEach((s, si) => {
+    const chords = s.chords?.length ? s.chords : [first];
+    const total = Math.max(8, Math.min(32, s.beats || 16));
+    const per = Math.max(2, Math.round(total / chords.length));
+    chords.forEach((c, ci) => {
+      // dentro de la escena el nivel crece un poco: cada escena respira
+      const lvl = Math.max(0.12, Math.min(1, (s.intensity ?? 0.5) * (0.85 + 0.3 * (ci / Math.max(1, chords.length - 1)))));
+      sections.push({ chordName: c, beats: per, level: lvl, emotion: s.emotionId });
+      owner.push(si);
+    });
+  });
+  const tempo = Math.max(48, Math.min(160, comp.tempo || 72));
+  const maxBeats = (140 / (60 / tempo)) - 8;
+  const totalBeats = sections.reduce((a, s) => a + s.beats, 0);
+  if (totalBeats > maxBeats) { const k = maxBeats / totalBeats; sections.forEach((s) => { s.beats = Math.max(2, Math.floor(s.beats * k)); }); }
+  // La tonalidad (de Claude o del análisis) manda sobre el modo de la emoción
+  const score = compose({ emotion: main, sections, tempo, tonic, mode: minor ? 'eolico' : 'jonico', seed: comp.scenes.length * 31 + tempo });
+  // Tiempos de cada escena (para la cámara)
+  const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
+  score.timeline.forEach((sec, k) => {
+    const si = owner[k];
+    if (si >= 0) { sceneTimes[si].t0 = Math.min(sceneTimes[si].t0, sec.t); sceneTimes[si].t1 = Math.max(sceneTimes[si].t1, sec.t + sec.dur); }
+  });
+  return { score, scenes, sceneTimes, introEnd: score.timeline[1]?.t ?? 2, main };
+}
+
 export class Tour {
-  constructor(canvas, synth) {
+  constructor(canvas, ctx) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
-    this.synth = synth;
+    this.ctx = ctx;
     this.raf = 0;
+    this.src = null;
+    this.out = ctx.createGain();
+    this.out.connect(ctx.destination);
+    this.stream = ctx.createMediaStreamDestination();
+    this.out.connect(this.stream);
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 512;
+    this.out.connect(this.analyser);
+    this.levels = new Uint8Array(this.analyser.frequencyBinCount);
   }
 
-  /** Construye la línea de tiempo y programa todo el audio. Devuelve duración en s. */
+  /** Compone y renderiza la música del cuadro (puede tardar unos segundos). */
+  async prepare(comp) {
+    const plan = scoreForPainting(comp);
+    plan.buffer = await renderScore(plan.score);
+    this.plan = plan;
+    return plan;
+  }
+
   play(img, comp, { onScene, onEnd } = {}) {
     this.stop();
-    const ctx = this.synth.ctx;
-    const beat = 60 / Math.max(40, Math.min(180, comp.tempo || 72));
+    const { buffer, scenes, sceneTimes, introEnd, score } = this.plan;
+    const ctx = this.ctx;
     const aspect = this.canvas.width / this.canvas.height;
     const full = fitRect(img, { x: 0, y: 0, w: 1, h: 1 }, aspect);
-    const start = ctx.currentTime + 0.15;
-    const intro = beat * 4;
-    let t = intro;
-    const timeline = [];
-    // Introducción: el cuadro completo con el primer acorde
-    const first = comp.scenes[0]?.chords?.[0] || 'C';
-    this.synth.chord(first, start, intro, { intensity: 0.15, brightness: 0.3, beat, instrument: comp.instrument });
+    const rects = scenes.map((s) => fitRect(img, s.bbox, aspect));
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.out);
+    const start = ctx.currentTime + 0.12;
+    src.start(start);
+    this.src = src;
+    const total = buffer.duration;
+    const lastEnd = Math.max(...sceneTimes.map((s) => s.t1));
+    let lastScene = -2;
 
-    for (const sc of comp.scenes) {
-      const beats = Math.max(4, Math.min(48, sc.beats || 16));
-      const dur = beats * beat;
-      const chords = sc.chords?.length ? sc.chords : ['C'];
-      const per = dur / chords.length;
-      const prof = lightProfile(img, sc.bbox, Math.max(4, Math.round(beats / 2)));
-      chords.forEach((ch, i) => {
-        const notes = this.synth.chord(ch, start + t + i * per, per, { intensity: sc.intensity ?? 0.5, brightness: sc.brightness ?? 0.5, beat, instrument: comp.instrument });
-        // Melodía de campanas: la luz de la escena, leída de izquierda a derecha, elige la nota
-        for (let k = 0; k < per / (beat * 2) - 0.01; k++) {
-          const idx = Math.min(prof.length - 1, Math.floor(((i * per + k * beat * 2) / dur) * prof.length));
-          const lv = prof[idx];
-          const pick = notes[Math.floor(lv * notes.length) % notes.length] + 24 + (lv > 0.7 ? 12 : 0);
-          if (lv > 0.18) this.synth.bell(pick, start + t + i * per + k * beat * 2, 0.03 + lv * 0.05);
-        }
-      });
-      timeline.push({ sc, t0: t, t1: t + dur, rect: fitRect(img, sc.bbox, aspect), chords, per });
-      t += dur;
-    }
-    const outro = beat * 6;
-    const lastChord = comp.scenes.at(-1)?.chords?.at(-1) || first;
-    this.synth.chord(lastChord, start + t, outro, { intensity: 0.1, brightness: 0.2, beat, instrument: comp.instrument });
-    const total = t + outro;
-
-    let lastScene = -1;
     const frame = () => {
       const now = ctx.currentTime - start;
       let rect = full, caption = comp.title || '', label = '', idx = -1;
-      if (now < intro) {
-        caption = comp.title || 'Sinestesia';
-      } else if (now < t) {
-        idx = timeline.findIndex((s) => now < s.t1);
-        const s = timeline[idx];
-        const prev = idx > 0 ? timeline[idx - 1].rect : full;
-        const p = (now - s.t0) / (s.t1 - s.t0);
+      if (now >= introEnd && now < lastEnd) {
+        idx = sceneTimes.findIndex((s) => now < s.t1);
+        const s = sceneTimes[idx];
+        const prev = idx > 0 ? rects[idx - 1] : full;
+        const p = Math.max(0, (now - s.t0) / (s.t1 - s.t0));
         const tr = ease(Math.min(1, p / 0.3));
-        const zoom = 1 - 0.07 * Math.max(0, (p - 0.3) / 0.7); // acercamiento lento
-        const r = s.rect;
+        const zoom = 1 - 0.08 * Math.max(0, (p - 0.3) / 0.7);
+        const r = rects[idx];
         const w = lerp(prev.w, r.w * zoom, tr), h = lerp(prev.h, r.h * zoom, tr);
         const cx = lerp(prev.x + prev.w / 2, r.x + r.w / 2, tr), cy = lerp(prev.y + prev.h / 2, r.y + r.h / 2, tr);
         rect = { x: cx - w / 2, y: cy - h / 2, w, h };
-        caption = s.sc.description || '';
-        label = `${s.sc.name} · ${s.chords[Math.min(s.chords.length - 1, Math.floor((now - s.t0) / s.per))]}`;
-      } else {
-        const last = timeline.at(-1)?.rect || full;
-        const tr = ease(Math.min(1, (now - t) / (outro * 0.6)));
+        caption = scenes[idx].description || '';
+        const sec = score.timeline.find((x) => now >= x.t && now < x.t + x.dur);
+        label = `${scenes[idx].name} · ${EMOTIONS[scenes[idx].emotionId]?.label || ''}${sec ? ` · ${sec.name}` : ''}`;
+      } else if (now >= lastEnd) {
+        const last = rects.at(-1) || full;
+        const tr = ease(Math.min(1, (now - lastEnd) / 3));
         rect = { x: lerp(last.x, full.x, tr), y: lerp(last.y, full.y, tr), w: lerp(last.w, full.w, tr), h: lerp(last.h, full.h, tr) };
-        caption = comp.title || '';
       }
-      if (idx !== lastScene) { lastScene = idx; onScene?.(idx, timeline[idx]?.sc); }
-      this.draw(img, rect, caption, label, now);
+      if (idx !== lastScene) { lastScene = idx; onScene?.(idx, scenes[idx]); }
+      this.analyser.getByteFrequencyData(this.levels);
+      let e = 0;
+      for (let k = 0; k < 64; k++) e += this.levels[k];
+      this.draw(img, rect, caption, label, now, e / (64 * 255), EMOTIONS[scenes[Math.max(0, idx)]?.emotionId]?.color);
       if (now < total) this.raf = requestAnimationFrame(frame);
-      else { this.raf = 0; onEnd?.(); }
+      else { this.raf = 0; this.src = null; onEnd?.(); }
     };
     this.raf = requestAnimationFrame(frame);
     return total;
   }
 
-  draw(img, r, caption, label, now) {
+  draw(img, r, caption, label, now, energy = 0, tint = '#d9a95b') {
     const { g, canvas } = this;
     const W = canvas.width, H = canvas.height;
     g.fillStyle = '#0b0a09';
     g.fillRect(0, 0, W, H);
-    g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, W, H);
-    // Viñeta
+    // La música "respira" en la imagen: leve pulso de zoom con la energía
+    const pulse = 1 + energy * 0.025;
+    const pw = r.w / pulse, ph = r.h / pulse;
+    g.drawImage(img, r.x + (r.w - pw) / 2, r.y + (r.h - ph) / 2, pw, ph, 0, 0, W, H);
+    // Tinte emocional y viñeta
+    g.globalCompositeOperation = 'soft-light';
+    g.fillStyle = tint || '#d9a95b';
+    g.globalAlpha = 0.18 + energy * 0.25;
+    g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
     const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    vg.addColorStop(1, `rgba(0,0,0,${0.62 - energy * 0.2})`);
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
-    // Luz de lectura que recorre la escena
-    const sx = ((now * 0.18) % 1) * W;
-    const lg = g.createLinearGradient(sx - 80, 0, sx + 80, 0);
-    lg.addColorStop(0, 'rgba(255,240,200,0)');
-    lg.addColorStop(0.5, 'rgba(255,240,200,0.07)');
-    lg.addColorStop(1, 'rgba(255,240,200,0)');
-    g.fillStyle = lg; g.fillRect(sx - 80, 0, 160, H);
+    // Ondas de sonido sobre el cuadro
+    g.strokeStyle = `rgba(255,240,210,${0.12 + energy * 0.4})`;
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 8) {
+      const k = Math.floor((x / W) * 48);
+      const a = (this.levels[k] / 255) * H * 0.08;
+      const y = H * 0.86 + Math.sin(x * 0.02 + now * 3) * a;
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
     if (label) {
       const fs = Math.round(H * 0.03);
       g.font = `600 ${fs}px Inter, system-ui, sans-serif`;
       g.textAlign = 'left';
-      g.fillStyle = 'rgba(0,0,0,0.4)';
+      g.fillStyle = 'rgba(0,0,0,0.45)';
       g.fillRect(fs * 0.6, fs * 0.6, g.measureText(label).width + fs, fs * 1.6);
       g.fillStyle = 'rgba(255,248,235,0.95)';
       g.fillText(label, fs * 1.1, fs * 1.75);
@@ -131,6 +189,7 @@ export class Tour {
   stop() {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    this.synth.stopAll();
+    try { this.src?.stop(); } catch { /* ya detenida */ }
+    this.src = null;
   }
 }

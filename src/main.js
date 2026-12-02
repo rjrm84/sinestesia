@@ -4,8 +4,10 @@ import { heuristicDirection } from './paint/direction.js';
 import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compose/image.js';
 import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
-import { Synth } from './compose/synth.js';
 import { Tour } from './compose/tour.js';
+import { EMOTIONS, EMOTION_IDS, describeEmotion, emotionSections, compose, emotionDirection, emotionOfSummary } from './compose/emotion.js';
+import { renderScore } from './audio/render.js';
+import './ui/hero.js';
 import { Recorder } from './recorder.js';
 import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
 
@@ -31,7 +33,7 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Sustituye las descargas de la sesión anterior (y libera su memoria). */
 function clearDownloads(containerId) {
-  $(containerId).querySelectorAll('a.dl').forEach((a) => { URL.revokeObjectURL(a.href); a.remove(); });
+  $(containerId).querySelectorAll('.dl').forEach((a) => { if (a.href) URL.revokeObjectURL(a.href); a.remove(); });
 }
 function addDownload(containerId, blob, name, label) {
   const a = document.createElement('a');
@@ -40,6 +42,16 @@ function addDownload(containerId, blob, name, label) {
   a.className = 'dl';
   a.textContent = `${label} · ${(blob.size / 1048576).toFixed(1)} MB`;
   $(containerId).append(a);
+  // Compartir directo (móvil: WhatsApp, Instagram, TikTok…) si el navegador lo permite
+  const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  if (navigator.canShare?.({ files: [file] })) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dl share';
+    b.textContent = `Compartir ${label.split(' ')[0].toLowerCase()}`;
+    b.addEventListener('click', () => navigator.share({ files: [file], title: 'Sinestesia', text: 'Hecho con Sinestesia: la música pinta, los cuadros cantan.' }).catch(() => {}));
+    $(containerId).append(b);
+  }
 }
 function stamp() { return new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'); }
 function setCanvasFormat(canvas, fmt) {
@@ -111,6 +123,171 @@ function syncAiToggles() {
 syncAiToggles();
 
 // =====================================================================
+// EMOCIÓN → MÚSICA + PINTURA
+// =====================================================================
+const INST_ES = {
+  piano: 'piano', strings: 'cuerdas', violin: 'violín', cello: 'violonchelo', contrabass: 'contrabajo', pizzicato: 'pizzicato',
+  brass: 'metales', horn: 'trompa', choir: 'coro', flute: 'flauta', harp: 'arpa', harpsichord: 'clave', celesta: 'celesta',
+  organ: 'órgano', synthpad: 'pad', synthlead: 'sinte', subbass: 'subgrave', guitar: 'guitarra', epiano: 'piano eléctrico',
+};
+const emo = { id: 'tristeza', gen: 0, painter: null, src: null, raf: 0, rec: null, busy: false, out: null, dest: null, live: null, score: null };
+const eCanvas = $('emo-canvas');
+const E_BUTTONS = ['emo-play', 'emo-record'];
+
+function renderEmotionNotes() {
+  const d = describeEmotion(emo.id);
+  const chip = (x) => `<span>${esc(x)}</span>`;
+  $('emo-notes').style.setProperty('--emo', d.color);
+  $('emo-notes').innerHTML = `
+    <header><span class="emo-big" aria-hidden="true">${d.emoji}</span><div><h3>Las notas de la ${esc(d.label.toLowerCase())}</h3><p>${esc(d.key)} · ${esc(d.tempo)}</p></div></header>
+    <dl>
+      <dt>Escala</dt><dd class="chips">${d.scale.map(chip).join('')}</dd>
+      <dt>Intervalos firma</dt><dd class="chips">${d.intervals.map(chip).join('')}</dd>
+      <dt>Acordes</dt><dd class="chips mono">${d.chords.map(chip).join('')}${d.chords2.length ? `<span class="arrow" aria-label="y después">→</span>${d.chords2.map(chip).join('')}` : ''}</dd>
+      <dt>Orquesta</dt><dd class="chips">${d.instruments.map((i) => chip(INST_ES[i] || i)).join('')}</dd>
+    </dl>
+    <p class="why">${esc(d.why)}</p>`;
+}
+
+EMOTION_IDS.forEach((id, i) => {
+  const e = EMOTIONS[id];
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'emo';
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-checked', String(id === emo.id));
+  b.tabIndex = id === emo.id ? 0 : -1;
+  b.style.setProperty('--c', e.color);
+  b.innerHTML = `<span class="e" aria-hidden="true">${e.emoji}</span><span class="l">${esc(e.label)}</span>`;
+  b.addEventListener('click', () => selectEmotion(id, b));
+  b.addEventListener('keydown', (ev) => {
+    const all = [...$('emo-wheel').children];
+    const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+    if (!k) return;
+    ev.preventDefault();
+    const nb = all[(i + k + all.length) % all.length];
+    nb.click(); nb.focus();
+  });
+  $('emo-wheel').append(b);
+});
+function selectEmotion(id, btn) {
+  if (emo.raf || emo.busy) return;
+  emo.id = id;
+  [...$('emo-wheel').children].forEach((x) => { const on = x === btn; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+  document.documentElement.style.setProperty('--accent-emo', EMOTIONS[id].color);
+  renderEmotionNotes();
+}
+$('emo-intensity').addEventListener('input', () => { $('emo-int-out').textContent = `${Math.round($('emo-intensity').value * 100)}%`; });
+renderEmotionNotes();
+document.documentElement.style.setProperty('--accent-emo', EMOTIONS[emo.id].color);
+
+function emotionGraph() {
+  const c = ctx();
+  if (!emo.out) {
+    emo.out = c.createGain();
+    emo.out.connect(c.destination);
+    emo.dest = c.createMediaStreamDestination();
+    emo.out.connect(emo.dest);
+    emo.live = new LiveAnalyzer(c, emo.out);
+  }
+  return c;
+}
+
+async function startEmotion(record) {
+  if (emo.busy || emo.raf) return;
+  emo.busy = true;
+  const gen = ++emo.gen;
+  setBusy([...E_BUTTONS, 'emo-format', 'emo-seconds'], true);
+  clearDownloads('emo-downloads');
+  const id = emo.id;
+  const e = EMOTIONS[id];
+  try {
+    const intensity = Number($('emo-intensity').value);
+    const seed = (Date.now() / 1000) | 0;
+    status(`Componiendo ${e.label.toLowerCase()} para orquesta…`, 'busy');
+    const { tempo, sections } = emotionSections(id, { intensity, seconds: Number($('emo-seconds').value), seed });
+    const score = compose({ emotion: id, sections, tempo, seed });
+    const buffer = await renderScore(score);
+    if (gen !== emo.gen) return;
+    const c = emotionGraph();
+    setCanvasFormat(eCanvas, $('emo-format').value);
+    const dir = emotionDirection(id, intensity);
+    emo.painter = new Painter(eCanvas, dir);
+    eCanvas.setAttribute('aria-label', `Pintura: ${dir.title}`);
+    $('emo-desc').textContent = `${dir.title}. ${dir.interpretation}`;
+    emo.score = score;
+    if (record) emo.rec = new Recorder(eCanvas, emo.dest.stream); // si falla, no llega a sonar
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.connect(emo.out);
+    const start = c.currentTime + 0.1;
+    src.start(start);
+    emo.src = src;
+    $('emo-stop').disabled = false;
+    status(`${e.emoji} ${e.label}: ${describeEmotion(id).key}, ${tempo} BPM. ${record ? 'Grabando…' : 'Pintando…'}`, 'busy');
+    const nowEl = $('emo-now');
+    nowEl.classList.add('on');
+    const loop = () => {
+      const t = c.currentTime - start;
+      const p = t / buffer.duration;
+      if (p >= 1) { finishEmotion(true); return; }
+      emo.painter.step(emo.live.read(), Math.max(0, p));
+      const sec = score.timeline.find((x) => t >= x.t && t < x.t + x.dur);
+      if (sec) {
+        nowEl.querySelector('.chord').textContent = sec.name;
+        nowEl.querySelector('i').style.width = `${Math.round(sec.level * 100)}%`;
+      }
+      emo.raf = requestAnimationFrame(loop);
+    };
+    emo.raf = requestAnimationFrame(loop);
+  } catch (err) {
+    try { emo.src?.stop(); } catch { /* nada sonando */ }
+    emo.src = null;
+    emo.rec = null;
+    status(`No pude componer: ${describeError(err)}`, 'error');
+    setBusy([...E_BUTTONS, 'emo-format', 'emo-seconds'], false);
+  } finally {
+    emo.busy = false;
+  }
+}
+
+async function finishEmotion(signed) {
+  if (emo.busy) return;
+  emo.busy = true;
+  cancelAnimationFrame(emo.raf);
+  emo.raf = 0;
+  $('emo-stop').disabled = true;
+  $('emo-now').classList.remove('on');
+  try {
+    try { emo.src?.stop(); } catch { /* ya terminó */ }
+    emo.src = null;
+    if (signed) emo.painter?.sign();
+    if (emo.rec) {
+      const rec = emo.rec;
+      emo.rec = null;
+      if (signed) await wait(1500);
+      const { blob, ext } = await rec.stop();
+      addDownload('emo-downloads', blob, `sinestesia-${emo.id}-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
+    }
+    if (emo.painter) pngDownload('emo-downloads', eCanvas, emo.id, emo.painter.dir.title);
+    status(signed ? `Listo: «${emo.painter?.dir.title}». Descárgalo o compártelo.` : 'Detenido.');
+  } finally {
+    emo.busy = false;
+    setBusy([...E_BUTTONS, 'emo-format', 'emo-seconds'], false);
+  }
+}
+$('emo-play').addEventListener('click', () => startEmotion(false));
+$('emo-record').addEventListener('click', () => startEmotion(true));
+$('emo-stop').addEventListener('click', () => { if (emo.raf) finishEmotion(false); });
+
+// Botones de la portada: saltan al modo correspondiente
+document.querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (ev) => {
+  ev.preventDefault();
+  selectTab($(a.dataset.tab));
+  $('main').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}));
+
+// =====================================================================
 // MÚSICA → PINTURA
 // =====================================================================
 const music = { gen: 0, file: null, summary: null, direction: null, painter: null, live: null, source: null, stream: null, raf: 0, rec: null, busy: false };
@@ -179,7 +356,12 @@ $('music-analyze').addEventListener('click', async () => {
     if (gen !== music.gen) return;
     const summary = analyzeBuffer(buffer);
     const title = $('music-title').value.trim();
-    let direction = heuristicDirection(summary, title);
+    // Sin IA: la emoción detectada (valencia × activación) decide paleta, estilo y subtítulos
+    const emoId = emotionOfSummary(summary);
+    const base = heuristicDirection(summary, title);
+    let direction = { ...base, ...emotionDirection(emoId, 0.5 + summary.meanEnergy * 0.5), title: base.title, emotionId: emoId };
+    direction.interpretation = `Escucho ${EMOTIONS[emoId].label.toLowerCase()}: ${summary.key}, ${summary.tempo} BPM. ${EMOTIONS[emoId].why}`;
+    direction.feeling = `${EMOTIONS[emoId].emoji} ${EMOTIONS[emoId].label}`;
     let source = 'Lectura de la señal (sin IA)';
     let aiFailed = false;
     if ($('music-ai').checked && settings.hasKey) {
@@ -435,17 +617,22 @@ function renderPaintReading(source) {
   $('paint-desc').textContent = `${c.title}. ${c.reading} Escenas: ${c.scenes.map((s) => `${s.name}: ${s.description}`).join('. ')}.`;
 }
 
-function startPaint(record) {
+async function startPaint(record) {
   if (!paint.img || !paint.comp || paint.tour?.raf || paint.busy) return;
   const c = ctx();
-  paint.synth ||= new Synth(c);
-  paint.tour ||= new Tour(pCanvas, paint.synth);
+  paint.tour ||= new Tour(pCanvas, c);
   setBusy([...P_BUTTONS, 'paint-analyze', 'paint-format'], true);
   clearDownloads('paint-downloads');
   setCanvasFormat(pCanvas, $('paint-format').value);
   const items = [...$('paint-scenes').children];
   const gen = paint.gen;
   try {
+    if (paint.prepared !== paint.comp) {
+      status('La orquesta está ensayando la música del cuadro…', 'busy');
+      await paint.tour.prepare(paint.comp);
+      paint.prepared = paint.comp;
+      if (gen !== paint.gen) { setBusy(['paint-format'], false); return; }
+    }
     paint.tour.play(paint.img, paint.comp, {
       onScene: (i, sc) => {
         items.forEach((li, k) => {
@@ -456,7 +643,7 @@ function startPaint(record) {
       },
       onEnd: () => { if (gen === paint.gen) finishPaint(true); },
     });
-    if (record) paint.rec = new Recorder(pCanvas, paint.synth.stream.stream);
+    if (record) paint.rec = new Recorder(pCanvas, paint.tour.stream.stream);
     $('paint-stop').disabled = false;
     status(record ? 'Recorriendo y grabando…' : 'Recorriendo el cuadro…', 'busy');
   } catch (err) {
@@ -561,7 +748,7 @@ $('live-stop').addEventListener('click', async () => {
 });
 
 // Lienzo inicial decorativo
-for (const cv of [mCanvas, lCanvas]) {
+for (const cv of [mCanvas, lCanvas, eCanvas]) {
   const g = cv.getContext('2d');
   const gr = g.createLinearGradient(0, 0, cv.width, cv.height);
   gr.addColorStop(0, '#1b1712'); gr.addColorStop(1, '#2a2119');
