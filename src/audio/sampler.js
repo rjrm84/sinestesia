@@ -1,11 +1,16 @@
-// Instrumentos GRABADOS para Sinestesia: muestras de la soundfont FluidR3_GM (Frank Wen,
-// licencia CC BY 3.0), servidas con CORS abierto por gleitz/midi-js-soundfonts.
-// SampleBank descarga y decodifica sólo las notas que usa la partitura; SampledOrchestra
-// reproduce esas muestras a través de la misma cadena orquestal de Orchestra (buses por
-// familia -> compresor/limitador + envío a reverb) y cae a síntesis cuando falta una muestra.
+// Instrumentos GRABADOS para Sinestesia.
+// 1) Paquete propio (pack.js, public/samples/v1/): orquesta VSCO-2 CE y piano Salamander, grabaciones
+//    reales multicapa servidas desde el mismo sitio (y cacheadas por el service worker).
+// 2) Respaldo: soundfont FluidR3_GM (Frank Wen, CC BY 3.0) vía gleitz/midi-js-soundfonts, para los
+//    instrumentos sin grabación libre (coro, celesta, clave, sintes, étnicos) o si el paquete no carga.
+// 3) Si tampoco hay eso, la orquesta sintética (Orchestra).
+// SampleBank descarga y decodifica sólo lo que usa la partitura; SampledOrchestra reproduce a través
+// de la cadena orquestal de Orchestra (buses por familia -> pegamento/limitador + sala real).
 // Funciona en AudioContext y OfflineAudioContext.
 
 import { Orchestra } from './orchestra.js';
+import { loadHall, getDecodeCtx, decode } from './hall.js';
+import { loadPack, packReady, packFailed, routable, filesFor, prepareFiles, filesReady, playPack, hitPack, rollPack } from './pack.js';
 
 export const SAMPLE_BASE = 'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/';
 
@@ -135,35 +140,33 @@ const db = (d) => Math.pow(10, d / 20);
 const noteName = (m) => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const sampleUrl = (gm, m) => `${SAMPLE_BASE}${gm}-mp3/${noteName(m)}.mp3`;
 
+/** Peticiones de muestras de una lista de eventos (notas con duración y fuerza, golpes y redobles). */
+export function requestsFor(events) {
+  const seen = new Set();
+  const req = [];
+  for (const e of events) {
+    let r = null;
+    if (e.k === 'n' && (SAMPLE_MAP[e.inst] || routable(e.inst))) {
+      r = { inst: e.inst, midi: e.midi, dur: e.dur, vel: e.vel };
+      r.key = `n:${e.inst}:${e.midi}:${e.dur < 0.3 ? 's' : 'l'}:${e.vel <= 0.45 ? 'p' : e.vel >= 0.7 ? 'f' : 'x'}`;
+    } else if (e.k === 'h') {
+      r = { hit: e.kind, midi: e.midi, vel: e.vel, key: `h:${e.kind}:${e.midi}` };
+    } else if (e.k === 'r') {
+      r = { roll: e.kind, midi: e.midi, key: `r:${e.kind}:${e.midi}` };
+    }
+    if (r && !seen.has(r.key)) { seen.add(r.key); req.push(r); }
+  }
+  return req;
+}
+
+/** Empieza a bajar el manifiesto del paquete y la sala (llamar lo antes posible). */
+export function warmup() { loadPack(); loadHall(); }
+
 // ---------- banco de muestras ----------
 
 // Caché global (compartida por todas las instancias): `${gm}:${midi}` -> entrada
 // entrada = { promise, data: null | { buffer, loopBuffer, offset, norm, loopStart, loopEnd }, failed }
 const CACHE = new Map();
-let decodeCtx = null;
-
-function getDecodeCtx() {
-  if (decodeCtx) return decodeCtx;
-  const g = globalThis;
-  const OAC = g.OfflineAudioContext || g.webkitOfflineAudioContext;
-  if (OAC) {
-    try { decodeCtx = new OAC(1, 1, 44100); return decodeCtx; } catch (e) { /* probar AudioContext */ }
-  }
-  const AC = g.AudioContext || g.webkitAudioContext;
-  if (AC) {
-    try { decodeCtx = new AC({ sampleRate: 44100 }); } catch (e) { decodeCtx = new AC(); }
-    return decodeCtx;
-  }
-  throw new Error('Web Audio no disponible para decodificar');
-}
-
-function decode(ctx, arrayBuffer) {
-  return new Promise((resolve, reject) => {
-    // Forma con callbacks para Safari antiguo; la promesa (si existe) también resuelve.
-    const p = ctx.decodeAudioData(arrayBuffer, resolve, reject);
-    if (p && typeof p.then === 'function') p.then(resolve, reject);
-  });
-}
 
 // Analiza la muestra: pico (normalización), inicio real (salta el relleno del MP3)
 // y, para instrumentos sostenidos, crea una copia con el bucle cerrado por fundido cruzado.
@@ -253,20 +256,27 @@ export class SampleBank {
    * @param {(done: number, total: number) => void} [onProgress]
    */
   async prepare(requests, onProgress) {
+    // El manifiesto del paquete y la sala son chicos (≈60 kB): se esperan antes de decidir
+    await Promise.all([loadPack(), loadHall()]);
     const jobs = new Map(); // key -> {inst, gm, m}
+    const packFiles = new Map();
     for (const r of requests || []) {
       if (!r) continue;
+      if (packReady() && (r.hit || r.roll || routable(r.inst))) { filesFor(r, packFiles); continue; }
+      if (r.hit || r.roll) continue;
       const gm = SAMPLE_MAP[r.inst];
       if (!gm || !Number.isFinite(r.midi)) continue;
       const m = clamp(Math.round(r.midi), MIDI_MIN, MIDI_MAX);
       const k = SampleBank.key(gm, m);
       if (!jobs.has(k)) jobs.set(k, { inst: r.inst, gm, m, k });
     }
+    this._last = packFiles;
     const list = [...jobs.values()];
-    const total = list.length;
+    const total = list.length + packFiles.size;
     let done = 0;
     const tick = () => { done++; if (onProgress) { try { onProgress(done, total); } catch (e) { /* ignorar */ } } };
     if (onProgress) { try { onProgress(0, total); } catch (e) { /* ignorar */ } }
+    const packJob = packFiles.size ? prepareFiles(packFiles, tick) : Promise.resolve(0);
 
     let next = 0;
     const worker = async () => {
@@ -286,8 +296,25 @@ export class SampleBank {
     };
     const workers = [];
     for (let i = 0; i < Math.min(8, list.length); i++) workers.push(worker());
-    await Promise.all(workers);
-    return { total, ok: list.filter((j) => CACHE.get(j.k)?.data).length };
+    const okPack = (await Promise.all([packJob, ...workers]))[0];
+    return { total, ok: list.filter((j) => CACHE.get(j.k)?.data).length + okPack };
+  }
+
+  /** ¿Ya está todo lo que piden estas peticiones (o falló sin remedio)? Sin descargar nada. */
+  ready(requests) {
+    if (!packReady() && !packFailed()) return false;
+    const packFiles = new Map();
+    for (const r of requests || []) {
+      if (!r) continue;
+      if (packReady() && (r.hit || r.roll || routable(r.inst))) { filesFor(r, packFiles); continue; }
+      if (r.hit || r.roll) continue;
+      const gm = SAMPLE_MAP[r.inst];
+      if (gm && Number.isFinite(r.midi) && !this.has(r.inst, r.midi)) {
+        const e = CACHE.get(SampleBank.key(gm, clamp(Math.round(r.midi), MIDI_MIN, MIDI_MAX)));
+        if (!e || e.promise) return false;
+      }
+    }
+    return filesReady(packFiles);
   }
 
   // Busca la muestra de la misma nota o, si no está, la más cercana ya cargada (±12 st)
@@ -363,6 +390,32 @@ export class SampledOrchestra extends Orchestra {
     super(ctx, opts);
     this.bank = bank || null;
     this.schans = new Map();
+    this._legato = new Map(); // última nota por instrumento (para ligar)
+  }
+
+  // Canal de un instrumento del paquete: directo al bus de su familia (seco + envío a la sala)
+  _packDest(fam) {
+    const k = 'pack:' + fam;
+    let ch = this.schans.get(k);
+    if (ch) return ch;
+    ch = this._gain(1);
+    ch.connect(this.buses[fam] || this.buses.keys);
+    this.schans.set(k, ch);
+    return ch;
+  }
+
+  hit(kind, t, opts = {}) {
+    if (this.bank && Number.isFinite(t)) {
+      try { const e = hitPack(this, kind, t, opts); if (e != null) return e; } catch (err) { /* síntesis */ }
+    }
+    return super.hit(kind, t, opts);
+  }
+
+  roll(kind, t, dur, opts = {}) {
+    if (this.bank && Number.isFinite(t) && (kind === 'timpani' || kind === 'cymbal')) {
+      try { const e = rollPack(this, kind, t, Math.max(0.2, Number.isFinite(dur) ? dur : 2), opts); if (e != null) return e; } catch (err) { /* síntesis */ }
+    }
+    return super.roll(kind, t, dur, opts);
   }
 
   // Nodo destino de un instrumento muestreado: canal propio -> bus de familia de Orchestra
@@ -385,6 +438,12 @@ export class SampledOrchestra extends Orchestra {
   }
 
   play(instrument, midi, t, dur, opts = {}) {
+    if (this.bank && Number.isFinite(midi) && Number.isFinite(t)) {
+      try {
+        const e = playPack(this, instrument, midi, t, Number.isFinite(dur) ? dur : 0.5, opts);
+        if (e != null) return e;
+      } catch (err) { /* FluidR3 o síntesis */ }
+    }
     const s = this.bank && SAMPLE_MAP[instrument] && Number.isFinite(midi) ? this.bank.get(instrument, midi) : null;
     if (!s) return this._synth(instrument, midi, t, dur, opts);
     try {

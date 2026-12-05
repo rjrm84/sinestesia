@@ -5,3 +5,5 @@ dist/
 .env
 .env.*
 .claude/settings.local.json
+.sample-src/
+__pycache__/
