@@ -18,8 +18,8 @@ Los videos se exportan en **16:9, 9:16 (Reels/TikTok/Shorts) o 1:1**.
 
 - **Orquesta con instrumentos grabados de verdad**: cuerdas por secciones (sostenido, staccato, pizzicato, trémolo), metales, maderas, arpa, timbales, percusión y piano de cola, grabados nota a nota con 2 capas de dinámica y round-robin (paquete propio en `public/samples/`, se descarga por instrumento solo cuando suena). Humanización, legato, swells, disposición orquestal en el estéreo, sala de conciertos real por convolución, compresor y limitador. Coro, celesta, clave y timbres étnicos o sintéticos vienen de la soundfont FluidR3_GM; síntesis propia como respaldo.
 - **10 emociones con su teoría musical**: modo, escala, intervalos firma, progresiones, tempo, orquestación y arco dramático (intro → clímax con redoble de timbal → resolución o suspensión). La tarjeta «Las notas de la…» lo explica.
-- **17 movimientos artísticos**: medieval, gótico, renacimiento, barroco, rococó, clasicismo, romanticismo, impresionismo, postimpresionismo, modernismo, expresionismo, cubismo, surrealismo, abstracción, ukiyo-e, pop art y minimalismo. Cada uno con su lenguaje musical (organum, polifonía con imitación, bajo continuo con trinos, bajo Alberti, rubato romántico, acordes paralelos, koto pentatónico, patrones de Reich…) y pictórico.
-- **El cuadro canta en su época**: la galería (y Claude) identifican el movimiento de la obra; puedes cambiarlo.
+- **Línea de tiempo 1300 → 2026**: en Emoción, chips para elegir época (Automático + Medieval, Renacimiento, Barroco, Clásico, Romántico, Impresionismo, Jazz, Rock y pop, Electrónica). La emoción sigue eligiendo el clima; la época cambia instrumentación, armonía, ritmo y forma. Jazz, rock y electrónica van sintetizados en Web Audio (sin samples nuevos, salvo el saxo). Sin época elegida, suena exactamente como siempre.
+- **20 movimientos artísticos y musicales**: los 17 de siempre (medieval a minimalismo, cada uno con su lenguaje: organum, polifonía, continuo, Alberti, rubato, planing, koto, patrones de Reich…) más jazz, rock y pop, y electrónica. El cuadro canta en su época; se puede cambiar.
 - **Micrófono**: muestra la nota que cantas, su color, la afinación, el BPM y la intensidad.
 
 ## Retos por enlace (para redes)
@@ -30,7 +30,25 @@ Cada enlace abre la app lista para crear. Úsalos en la bio, en comentarios o en
 - `https://rjrm84.github.io/sinestesia/?modo=cuadro&obra=la-noche-estrellada`
 - `https://rjrm84.github.io/sinestesia/?modo=musica&pieza=grieg`
 
-Emociones: `alegria, tristeza, incertidumbre, miedo, ira, calma, nostalgia, euforia, misterio, amor`. Épocas: `medieval, gotico, renacimiento, barroco, rococo, neoclasicismo, romanticismo, impresionismo, postimpresionismo, modernismo, expresionismo, cubismo, surrealismo, abstracto, ukiyoe, popart, minimalismo`. La portada muestra además un **reto del día** (igual para todos ese día) y cada video exportado lleva marca de agua y una pantalla final con el enlace.
+Emociones: `alegria, tristeza, incertidumbre, miedo, ira, calma, nostalgia, euforia, misterio, amor`. Épocas de la línea de tiempo: `medieval, renacimiento, barroco, neoclasicismo` (también `clasico`), `romanticismo`, `impresionismo`, `jazz`, `rock` (también `pop`), `electronica` (también `edm`). Siguen valiendo las demás (`gotico`, `rococo`, `popart`…). La portada muestra además un **reto del día** (igual para todos ese día) y cada video exportado lleva marca de agua y una pantalla final con el enlace.
+
+## Épocas musicales (1300 → 2026)
+
+En el modo Emoción hay una línea de tiempo con chips. **Automático** (el valor por defecto) deja que la emoción elija el clima y no cambia la música respecto de antes. Si elegís una época, cambia la orquesta, la armonía, el ritmo y la forma; la emoción sigue mandando (la tristeza es más lenta y menor que la alegría en todas):
+
+| Época | Año | Qué define el sonido |
+|---|---|---|
+| Medieval | 1300 | Cuartas y quintas sin terceras, organum paralelo, hoquetus, flauta dulce, fídula y laúd; tamboril sólo en lo alegre (ars nova) |
+| Renacimiento | 1500 | Polifonía con imitación, laúd, flautas, violas y voces |
+| Barroco | 1700 | Bajo continuo caminante, clave, cuerdas, trinos y círculo de quintas |
+| Clásico | 1780 | Bajo Alberti, frases equilibradas, piano y cuerdas |
+| Romántico | 1850 | Gran orquesta, rubato, cromatismo y arpegios |
+| Impresionismo | 1900 | Acordes de novena en paralelo, arpa, flauta y celesta |
+| Jazz | 1935 | Swing, acordes de 7ª/9ª, contrabajo caminando, piano a contratiempo, ride o escobillas, saxo |
+| Rock y pop | 1965 | Backbeat (caja en 2 y 4), power chords, bajo eléctrico, guitarra con distorsión o arpegio limpio en las baladas |
+| Electrónica | 2026 | Supersaw, pad con sidechain, pluck con eco, bajo ácido o 808, y un pulso por emoción (house, trance, techno, half-time, lo-fi, ambient, synthwave, deep house, breakbeat, IDM) |
+
+Los enlaces de reto llevan la época (`?epoca=jazz`). Los ids de siempre y sinónimos como `clasico` o `edm` siguen andando.
 
 ## Cómo funciona
 
@@ -89,8 +107,10 @@ src/
   paint/scene.js       escena base: luna, sol, agua, montañas, ciudad, figura, niebla…
   paint/direction.js   dirección de arte sin IA
   compose/image.js     lectura de un cuadro sin IA (color, luz, bordes, regiones)
+  compose/movements.js épocas y movimientos (orquestación, armonía, pulsos 1300→2026)
   compose/synth.js     sintetizador y parser de acordes
   compose/tour.js      recorrido de cámara sincronizado con la música
+  audio/modern.js      sintes y baterías de jazz, rock y electrónica (Web Audio)
   ai/claude.js         Claude: interpretMusic() y readPainting() con salidas JSON estructuradas
   recorder.js          grabación de video (MP4 si el navegador puede, si no WebM)
   robust/              avisos (toast), banner sin conexión, errores globales, mensajes amables y formatos de grabación
@@ -108,7 +128,7 @@ Ver [docs/IDEAS.md](docs/IDEAS.md): portadas y loops para músicos, cuadros "par
 ## Créditos
 
 - Instrumentos grabados: VSCO-2 CE (CC0), Salamander Grand Piano (CC BY 3.0) y sala Usina del Arte de OpenAIR (CC BY 4.0). Detalle completo en [CREDITS.md](CREDITS.md).
-- Instrumentos de respaldo: soundfont **FluidR3_GM** (Frank Wen), servida por [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) de Benjamin Gleitzman, licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Instrumentos de respaldo: soundfont **FluidR3_GM** (Frank Wen), servida por [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) de Benjamin Gleitzman, licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). El saxo del jazz usa el timbre *alto_sax* de esa soundfont. Los demás instrumentos de jazz, rock y electrónica (supersaw, pads, bajo, 808, batería, guitarra con distorsión) son síntesis propia en Web Audio, sin muestras.
 - Obras de arte: Wikimedia Commons (dominio público).
 
 ## Licencia
