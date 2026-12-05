@@ -53,14 +53,13 @@ const SHAPE = {
   },
   nostalgia: {
     scene: 'interior', focus: [0.78, 0.3], radius: 0.42, hardness: 0.4, shadow: 0.62, light: [0.95, -0.25],
-    dust: { n: [20, 40], color: '#E8C79A', alpha: 0.3 },
+    dust: { n: [20, 40], color: '#E8C79A', alpha: 0.45 },
     flow: 'luz-diagonal', contour: 0.2,
     brush: { size: 1.0, len: 0.85, bristle: 0.7, dry: 0.55, alpha: 0.85, wet: 0.24, jitter: 0.06 },
     weave: 0.14, crack: 0.5, yellow: 0.5, grade: { shadow: [1.02, 0.97, 0.9], light: [1.06, 1.0, 0.86] }, styleLabel: 'Intimismo · interior al atardecer',
   },
   euforia: {
-    scene: 'estallido', focus: [0.5, 0.44], radius: 0.28, hardness: 0.82, shadow: 0.45, lightGamma: 1.5, accentFrac: 0.045, radial: [0.7, 1.3], light: [0.0, -0.4],
-    rampStops: [0, 0.22, 0.48, 0.62, 1],
+    scene: 'estallido', focus: [0.5, 0.44], radius: 0.28, hardness: 0.82, shadow: 0.6, lightGamma: 1.5, accentFrac: 0.045, radial: [0.7, 1.3], light: [0.0, -0.4],
     flow: 'espiral-out', contour: 0.1,
     brush: { size: 1.05, len: 1.25, bristle: 0.45, dry: 0.25, alpha: 0.93, wet: 0.12, jitter: 0.1, splash: 0.18 },
     weave: 0.1, grade: { shadow: [1.04, 0.94, 1.04], light: [1.05, 1.0, 0.92] }, styleLabel: 'Fauvismo gestual',

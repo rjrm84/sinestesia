@@ -117,14 +117,16 @@ export const SCENES = {
     const [fx, fy] = p.focus;
     const dx = (x - fx) * k.ax, dy = (y - fy) * k.ay;
     const CERA = [201, 162, 122]; // #C9A27A
-    const RIM = [242, 212, 155]; // #F2D49B
+    const RIM = [255, 241, 201]; // #FFF1C9
     const CORE = [255, 241, 201]; // #FFF1C9
     const MESA = [224, 190, 140]; // mezcla 55% entre #C9A27A y #F2D49B
     // llama chica en gota, separada del cuerpo por la mecha, con núcleo crema
     const flame = Math.exp(-((dx / 0.007) ** 2 + (Math.max(0, -(dy + 0.016)) / 0.018 + Math.max(0, dy + 0.016) / 0.007) ** 2));
     const core = Math.exp(-((dx / 0.0028) ** 2 + ((dy + 0.022) / 0.0045) ** 2));
     const r = Math.hypot(dx, dy);
-    const halo = glow(r, p.radius, p.hardness);
+    // caída suave, sin borde de disco/lente: (1 − r/R)^2.2
+    const haloR = Math.max(0.32, p.radius * 3.0);
+    const halo = r < haloR ? (1 - r / haloR) ** 2.2 : 0;
     // cilindro corto y claramente de cera, no una figura
     const top = 0.012, h = 0.10, w = 0.034;
     const inBody = sstep(w, w - 0.005, Math.abs(dx)) * sstep(top - 0.003, top + 0.003, dy) * sstep(top + h + 0.003, top + h - 0.003, dy);
@@ -139,7 +141,7 @@ export const SCENES = {
     const ovalR = Math.hypot(dx / 0.175, (dy - ty) / (0.175 * 0.3));
     const table = sstep(1.05, 0.35, ovalR) * sstep(ty - 0.004, ty + 0.002, dy);
     const smoke = (N.fbm(x * 3, y * 5) - 0.5) * 0.03 * halo;
-    let v = 0.03 + 0.12 * halo * halo + 0.04 * halo + 0.7 * flame + 0.45 * core + 0.28 * table + smoke;
+    let v = 0.03 + 0.48 * halo + 0.7 * flame + 0.45 * core + 0.28 * table + smoke;
     v = mix(v, 0.68 + 0.12 * (lit - 0.7), inBody);
     v = mix(v, 0.04, wick * 0.9);
     let ov = over(null, MESA, table * 0.88);
@@ -177,7 +179,7 @@ export const SCENES = {
     const SKY40 = [31, 68, 72]; // #1F4448
     const WARM = [124, 160, 147]; // 35% de #F3E6C4 sobre #3C7A78
     const TEAL = [79, 176, 165]; // #4FB0A5, solo en el agua
-    const disk = sstep(0.054, 0.046, d);
+    // el disco del sol se pinta después de los barridos del cielo (_sunDisc); acá solo el halo
     const halo = Math.exp(-((d / 0.18) ** 2));
     if (y < hz) {
       const streak = N.fbm(x * 1.0 * k.ax, y * 14 * k.ay);
@@ -186,10 +188,9 @@ export const SCENES = {
         : y < 0.55
           ? mix3(SKY40, WARM, sstep(0.40, 0.55, y))
           : WARM;
-      const v = 0.12 + 0.18 * (y / hz) + 0.35 * g + 0.12 * (streak - 0.5) + 0.9 * disk + 0.28 * halo;
+      const v = 0.12 + 0.18 * (y / hz) + 0.35 * g + 0.12 * (streak - 0.5) + 0.22 * halo;
       let ov = { col: sky, w: 0.94 };
-      ov = over(ov, mix3(sky, SUN, 0.6), halo * 0.6 * (1 - disk));
-      ov = over(ov, SUN, disk);
+      ov = over(ov, mix3(sky, SUN, 0.55), halo * 0.5);
       return { v, c: 0, ...ov };
     }
     const t = (y - hz) / (1 - hz);
@@ -205,7 +206,6 @@ export const SCENES = {
 
   // Nostalgia: interior al atardecer. Ventana arriba a la derecha (marco oscuro, 4 vidrios)
   // que proyecta un solo trapecio en el piso, con las 4 divisiones, en diagonal abajo-izquierda.
-  // Silla simple (respaldo, asiento, 2 patas) con rim light hacia la ventana.
   interior(x, y, k, N, p) {
     const X = x * k.ax, Y = y * k.ay;
     const { wx, wy, hw, hh, dX, dY, floorY } = INTERIOR;
@@ -218,70 +218,43 @@ export const SCENES = {
     const mullH = sstep(0, 0.016, rayHitRect(X, Y, wx, wy, hw, 0.03, dX, dY));
     const paneProj = beam * (1 - Math.max(mullV, mullH) * 0.96);
     const onFloor = sstep(floorY - 0.01, floorY + 0.02, Y);
-    // un solo trapecio en el piso, con las 4 divisiones del marco, sin manchas sueltas
+    // un solo trapecio en el piso, con las 4 divisiones del marco, a 60% de brillo (no blanco)
     const patch = paneProj * onFloor * sstep(1.66, 1.58, Y);
     const rays = paneProj * (1 - onFloor) * sstep(wy + hh, wy + hh + 0.04, Y) * (0.16 + 0.06 * N.fbm(x * 4, y * 4));
-    // silla simple, a la derecha del trapecio (en sombra), con rim hacia la ventana
-    const WOOD = [74, 49, 33], RIM = [232, 199, 154];
-    const px = 0.0055;
-    const seatX = 0.64, seatY = 1.26, seatW = 0.24, seatH = 0.045;
-    const backX = seatX - seatW + 0.03, backY0 = 0.92, backY1 = seatY + seatH * 0.45, backW = 0.048;
-    const legW = 0.028, legTop = seatY + seatH * 0.45, legBot = 1.50;
-    const leg1X = backX + 0.014, leg2X = seatX + seatW - 0.055;
-    const inX = (cx, hw) => sstep(hw, hw - 0.007, Math.abs(X - cx));
-    const inY = (y0, y1) => sstep(y0 - 0.005, y0 + 0.005, Y) * sstep(y1 + 0.005, y1 - 0.005, Y);
-    const seat = inX(seatX, seatW) * sstep(seatH, seatH - 0.006, Math.abs(Y - seatY));
-    const back = inX(backX, backW) * inY(backY0, backY1);
-    const leg = (lx) => inX(lx, legW) * inY(legTop, legBot);
-    const chair = Math.max(seat, back, leg(leg1X), leg(leg2X));
-    // rim light de 2 px en los bordes que miran a la ventana (derecha y, en el asiento, arriba)
-    const right = (cx, hw, y0, y1) => sstep(cx + hw - px * 2.2, cx + hw - px * 0.3, X) * sstep(cx + hw + px, cx + hw, X) * inY(y0, y1);
-    const rim = Math.max(
-      right(backX, backW, backY0, backY1),
-      right(seatX, seatW, seatY - seatH, seatY + seatH),
-      right(leg2X, legW, legTop, legBot),
-      inX(seatX, seatW) * sstep(seatY - seatH, seatY - seatH + px * 2, Y) * sstep(seatY - seatH - px, seatY - seatH, Y),
-    );
     const baseboard = sstep(0.006, 0.0, Math.abs(Y - floorY));
     let wall = 0.16 + 0.22 * g + 0.07 * (N.fbm(x * 3, y * 3) - 0.5) - 0.05 * onFloor;
-    let v = wall + rays + 0.8 * patch - baseboard * 0.05;
+    let v = wall + rays + 0.24 * patch - baseboard * 0.05;
     v = mix(v, 0.9 + 0.1 * g, pane);
-    v = mix(v, 0.28, chair * 0.95);
-    v = mix(v, 0.72, rim * 0.9);
     const frameDark = sstep(hw + 0.06, hw + 0.04, Math.abs(X - wx)) * sstep(hh + 0.06, hh + 0.04, Math.abs(Y - wy)) * (1 - pane);
     v = mix(v, 0.03, Math.min(1, frameDark + Math.min(1, mull) * inx * iny));
-    let ov = over(null, [232, 199, 154], patch * 0.62 + rays * 0.35);
+    const floorLit = mix3([36, 24, 16], [200, 168, 128], 0.55);
+    let ov = over(null, floorLit, patch * 0.58 + rays * 0.22);
     ov = over(ov, [42, 28, 18], Math.max(mullV, mullH) * onFloor * beam * 0.9);
-    ov = over(ov, WOOD, chair * 0.95);
-    ov = over(ov, RIM, Math.min(1, rim) * 0.96);
     return { v, c: (1 - g) * sstep(0.7, 0.1, x) * 0.55, ...(ov || {}) };
   },
 
-  // Euforia: estallido central. Núcleo claro, anillo naranja #FFB347 entre 0.12 y 0.2,
-  // magenta medio solo en los rayos que salen del anillo, violeta oscuro en los bordes (~45%).
+  // Euforia: vuelve al estallido de la ronda 2 (pinceladas radiales, sin anillo duro).
+  // Se conservan el violeta oscuro en los bordes y un halo gaussiano #FFB347 (sigma 0.06)
+  // fundido con el núcleo, pintado con los mismos trazos.
   estallido(x, y, k, N, p) {
     const [fx, fy] = p.focus;
     const dx = (x - fx) * k.ax, dy = (y - fy) * k.ay;
     const d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-    const rays = Math.pow(N.n2(a * 3.2 + 10, 0.5) * 0.55 + N.n2(a * 9 + 3, 1.5) * 0.45, 2.7);
+    const rays = Math.pow(N.n2(a * 3.2 + 10, 0.5) * 0.6 + N.n2(a * 9 + 3, 1.5) * 0.4, 2.2);
     const g = glow(d, p.radius, p.hardness);
-    const DARK = [26, 6, 32]; // #1A0620
-    const VIO = [91, 15, 94]; // #5B0F5E
-    const MAG = [194, 30, 122]; // #C21E7A
-    const ORNG = [255, 179, 71]; // #FFB347
-    const CORE_C = [255, 246, 168]; // #FFF6A8
-    const ring = sstep(0.11, 0.125, d) * sstep(0.21, 0.19, d);
-    const core = sstep(0.12, 0.08, d);
-    const ray = rays * sstep(0.18, 0.22, d) * Math.exp(-Math.max(0, d - 0.2) * 0.85);
-    const sec = glow(dist(x, y, 0.2, 0.2, k), 0.12, 0.6) * 0.12 + glow(dist(x, y, 0.82, 0.72, k), 0.14, 0.6) * 0.1;
-    let v = 0.06 + 0.55 * core + 0.4 * ring + ray * 0.5 + 0.12 * g * sstep(0.2, 0.45, d) + sec * 0.1
-      + 0.07 * (N.fbm(x * 3, y * 3) - 0.5);
-    const field = mix3(DARK, VIO, sstep(0.65, 0.18, d) * 0.7);
-    let ov = { col: field, w: 0.96 };
-    ov = over(ov, MAG, sstep(0.1, 0.32, ray) * 0.92);
-    ov = over(ov, ORNG, ring);
-    ov = over(ov, CORE_C, core);
-    return { v, c: 0, ...ov };
+    const ring = Math.exp(-(((d - 0.5) / 0.12) ** 2)) * 0.06;
+    const sec = glow(dist(x, y, 0.2, 0.2, k), 0.12, 0.6) * 0.35 + glow(dist(x, y, 0.82, 0.72, k), 0.14, 0.6) * 0.3;
+    const v = 0.1 + 0.65 * g + rays * 0.7 * Math.exp(-d * 1.1) + ring + sec + 0.12 * (N.fbm(x * 3, y * 3) - 0.5);
+    const DARK = [26, 6, 32], VIO = [91, 15, 94];
+    const ORNG = [255, 179, 71], CORE_C = [255, 246, 168];
+    const halo = Math.exp(-((d / 0.06) ** 2));
+    const coreAmt = Math.exp(-((d / 0.028) ** 2));
+    const edge = sstep(0.28, 0.72, d) * (1 - halo);
+    const field = mix3(DARK, VIO, sstep(0.85, 0.35, d) * 0.65);
+    let ov = over(null, field, edge * 0.9);
+    ov = over(ov, ORNG, halo * 0.85 * (1 - coreAmt * 0.55));
+    ov = over(ov, CORE_C, coreAmt * 0.88);
+    return { v, c: 0, ...(ov || {}) };
   },
 
   // Misterio: nocturno; luna a contraluz arriba, montañas, un camino que lleva a la luz, estrellas
@@ -298,6 +271,7 @@ export const SCENES = {
     const road = y > hz ? sstep(0.04 + t * 0.32, 0.02 + t * 0.26, Math.abs(x - fx) * k.ax) : 0;
     const ground = 0.08 + 0.06 * (N.fbm(x * 4, y * 8) - 0.5) + road * (0.42 - t * 0.2);
     const v = y < mt ? sky : mix(0.07 + rim, ground, sstep(hz - 0.02, hz + 0.02, y));
+    void mountains;
     return { v: v + rim * (y < mt ? 1 : 0), c: 0 };
   },
 

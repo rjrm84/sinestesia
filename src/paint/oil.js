@@ -126,6 +126,19 @@ export class OilPainter {
       }
       Vs[j * gw + i] = t / c;
     }
+    // Miedo: la curva de claroscuro arma un disco con borde; lo reemplazamos
+    // por una caída suave (1 − r/R)^2.2, conservando vela y mesa.
+    if (pre.scene === 'vela') {
+      const haloR = Math.max(0.32, pre.radius * 3);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const id = j * gw + i;
+        const d = Math.hypot(((i + 0.5) / gw - fx) * k.ax, ((j + 0.5) / gh - fy) * k.ay);
+        const h = d < haloR ? (1 - d / haloR) ** 2.2 : 0;
+        const soft = 0.025 + 0.44 * h;
+        const keep = sstep(0.52, 0.78, Vs[id]);
+        Vs[id] = soft * (1 - keep) + Vs[id] * keep;
+      }
+    }
     this.V = Vs; this.focusMap = foc;
     // gradiente (para seguir las formas y ubicar el detalle)
     const gx = new Float32Array(n), gy = new Float32Array(n), gm = new Float32Array(n);
@@ -205,7 +218,7 @@ export class OilPainter {
       if (x <= 0.02 || x >= 0.98 || y <= 0.02 || y >= 0.98) continue;
       if (interiorShaft(x, y, k, true) <= 0) continue;
       const i = clamp((x * gw) | 0, 0, gw - 1), j = clamp((y * gh) | 0, 0, gh - 1);
-      stamp(i, j); stamp(i + 1, j); stamp(i, j + 1);
+      stamp(i, j);
       placed++;
     }
   }
@@ -327,6 +340,9 @@ export class OilPainter {
     this.spawned = [0, 0, 0];
     this.nSparks = 0;
     this.nCandle = 0;
+    this.nDust = 0;
+    this.nSun = 0;
+    this.sunLayer = null;
     this.active = [];
     this.es = 0.3; this.warm = 0;
     this.cs = new Float32Array(12); this.cs[this.tonic] = 0.5;
@@ -407,23 +423,12 @@ export class OilPainter {
       default: a = nz * TAU;
     }
     // form lock: que la vela y la silla no las deshaga el flujo
-    if (pre.scene === 'vela' || pre.scene === 'interior') {
+    if (pre.scene === 'vela') {
       const dx = (x / W - pre.focus[0]) * this.k.ax, dy = (y / P - pre.focus[1]) * this.k.ay;
-      if (pre.scene === 'vela') {
-        const top = 0.012, h = 0.10, w = 0.034, ty = top + h;
-        if (Math.abs(dx) < w + 0.02 && dy > top - 0.008 && dy < ty + 0.008) a = Math.PI / 2 + nz * 0.12;
-        else if (dy > ty - 0.008 && Math.hypot(dx / 0.175, (dy - ty) / 0.0525) < 1.15) a = nz * 0.18;
-        else if (dy < top && dy > -0.05 && Math.abs(dx) < 0.02) a = Math.PI / 2 + nz * 0.08;
-      } else if (y > P * 0.62) {
-        const X = (x / W) * this.k.ax, Y = (y / P) * this.k.ay;
-        // silla: vertical en respaldo y patas, horizontal en el asiento
-        if (Y > 0.95 && Y < 1.52 && X > 0.40 && X < 0.92) {
-          if (Y > 1.24 && Y < 1.34) a = nz * 0.15;
-          else a = Math.PI / 2 + nz * 0.12;
-        } else if (y > P * 0.74) {
-          a = nz * 0.2;
-        }
-      }
+      const top = 0.012, h = 0.10, w = 0.034, ty = top + h;
+      if (Math.abs(dx) < w + 0.02 && dy > top - 0.008 && dy < ty + 0.008) a = Math.PI / 2 + nz * 0.12;
+      else if (dy > ty - 0.008 && Math.hypot(dx / 0.175, (dy - ty) / 0.0525) < 1.15) a = nz * 0.18;
+      else if (dy < top && dy > -0.05 && Math.abs(dx) < 0.02) a = Math.PI / 2 + nz * 0.08;
     }
     // seguir las formas: tangente a las curvas de nivel del boceto
     const id = this._cell(x, y);
@@ -572,7 +577,7 @@ export class OilPainter {
     this.nSparks++;
   }
 
-  /** Llama con núcleo #FFF1C9 y rim light #F2D49B en el borde de la cera (2–3 px). */
+  /** Llama con núcleo #FFF1C9 y rim light #FFF1C9 en el borde de la cera (2–3 px). */
   _candleMarks() {
     const pre = this.pre, W = this.W, P = this.P, s = Math.min(W, P);
     const fx = pre.focus[0] * W, fy = pre.focus[1] * P;
@@ -586,9 +591,82 @@ export class OilPainter {
     };
     const coreY = fy - 0.022 * s, core = [255, 241, 201];
     push([fx, coreY + 0.004 * s, fx, coreY - 0.006 * s], s * 0.0036, core, 0.7);
-    const rimY = fy + 0.012 * s, rim = [242, 212, 155], rw = 0.032 * s;
+    const rimY = fy + 0.012 * s, rim = [255, 241, 201], rw = 0.032 * s;
     push([fx - rw, rimY, fx + rw, rimY], s * 0.0032, rim, 0.45);
     this.nCandle = 1;
+  }
+
+  /** Polvo del haz: 20–40 puntitos de 2–3 px, #E8C79A al 45%. */
+  _dustMarks() {
+    const d = this.pre.dust;
+    if (!d) { this.nDust = 1; return; }
+    const col = [232, 199, 154];
+    const a = d.alpha ?? 0.45;
+    const [n0, n1] = d.n || [20, 40];
+    const count = n0 + Math.floor(this.rand() * (n1 - n0 + 1));
+    const g = INTERIOR, k = this.k, W = this.W, P = this.P;
+    const R = 2.5; // 2–3 px
+    let placed = 0, guard = 0;
+    while (placed < count && guard++ < count * 40) {
+      const x0 = g.wx + (this.rand() * 2 - 1) * g.hw * 0.9;
+      const y0 = g.wy + (this.rand() * 2 - 1) * g.hh * 0.9;
+      const tMax = (g.floorY - y0) / g.dY;
+      if (tMax < 0.2) continue;
+      const t = 0.1 + this.rand() * (tMax - 0.18);
+      const X = x0 + g.dX * t, Y = y0 + g.dY * t;
+      const x = (X / k.ax) * W, y = (Y / k.ay) * P;
+      if (x < 8 || x > W - 8 || y < 8 || y > P - 8) continue;
+      if (interiorShaft(X / k.ax, Y / k.ay, k, true) <= 0) continue;
+      const pts = [x, y, x + 0.6, y - 0.4];
+      this.active.push({
+        pts, len: R, R, col, alpha: a, done: 0, seed: this.rand() * 100,
+        freq: 2, dry: 0, h: 0.2, knife: 0, bristle: 0, round: true,
+      });
+      placed++;
+    }
+    this.nDust = 1;
+  }
+
+  /** Disco del sol de calma, después de los barridos del cielo; 2–3 trazos horizontales al 25%. */
+  _sunDisc() {
+    const pre = this.pre, W = this.W, P = this.P, s = Math.min(W, P);
+    const fx = pre.focus[0] * W, fy = pre.focus[1] * P;
+    const rad = 0.05 * s, hz = 0.685 * P;
+    const layer = document.createElement('canvas');
+    layer.width = W; layer.height = P;
+    const x = layer.getContext('2d');
+    x.save();
+    x.beginPath();
+    x.rect(0, 0, W, hz + 1);
+    x.clip();
+    const g = x.createRadialGradient(fx, fy, 0, fx, fy, rad);
+    g.addColorStop(0, 'rgba(243,230,196,1)');
+    g.addColorStop(0.82, 'rgba(243,230,196,1)');
+    g.addColorStop(1, 'rgba(243,230,196,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(fx, fy, rad, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
+    // 2–3 trazos horizontales finos al 25% sobre el disco, para que siga siendo óleo
+    x.strokeStyle = 'rgba(210,185,140,0.25)';
+    x.lineWidth = 1.4;
+    x.lineCap = 'round';
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const yy = fy - rad * 0.45 + (i / (n - 1)) * rad * 0.9;
+      const half = Math.sqrt(Math.max(0, 1 - ((yy - fy) / rad) ** 2)) * rad * 0.78;
+      x.beginPath();
+      x.moveTo(fx - half, yy);
+      x.lineTo(fx + half, yy);
+      x.stroke();
+    }
+    this.sunLayer = layer;
+    this.nSun = 1;
+  }
+
+  _blitSun(c) {
+    if (this.sunLayer) c.drawImage(this.sunLayer, 0, 0);
   }
 
   /** Ancho relativo a lo largo del trazo (u 0..1): carga al principio, cola seca. */
@@ -705,6 +783,7 @@ export class OilPainter {
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     if (this.gl && !this.gl.lost) {
       c.drawImage(this.gl.composite(o), 0, 0);
+      this._blitSun(c);
       return;
     }
     if (this.gl && this.gl.lost) { this.gl = null; this._initRenderer(); }
@@ -719,6 +798,7 @@ export class OilPainter {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${(pre.vignette * 0.85).toFixed(3)})`);
     c.fillStyle = g; c.fillRect(0, 0, W, P);
     void fx; void fy;
+    this._blitSun(c);
   }
 
   /**
@@ -777,6 +857,8 @@ export class OilPainter {
     }
     if (this.pre.brush.sparks && progress > 0.55 && this.nSparks < this.pre.brush.sparks && fr % 3 === 0) this._spark();
     if (this.pre.scene === 'vela' && progress > 0.72 && !this.nCandle) this._candleMarks();
+    if (this.pre.dust && progress > 0.7 && !this.nDust) this._dustMarks();
+    if (this.pre.scene === 'marina' && progress > 0.82 && !this.nSun) this._sunDisc();
     this._advance();
     if (fr % 10 === 0) this._snapshot();
     if (this.opts.offline ? fr % 200 === 0 : (fr % this.compEvery === 0 || fr < 3)) this._compose();
