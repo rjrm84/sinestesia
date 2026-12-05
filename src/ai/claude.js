@@ -6,6 +6,7 @@ import { ELEMENTS } from '../paint/scene.js';
 import { STYLE_NAMES } from '../paint/painter.js';
 import { EMOTION_IDS } from '../compose/emotion.js';
 import { MOVEMENT_IDS } from '../compose/movements.js';
+import { friendlyError, redact } from '../robust/messages.js';
 
 const KEY = 'sinestesia.apiKey';
 const MODEL = 'sinestesia.model';
@@ -133,8 +134,9 @@ export function describeError(err) {
   else if (err instanceof Anthropic.RateLimitError) msg = 'Límite de uso alcanzado; espera un momento.';
   else if (err instanceof Anthropic.APIConnectionError) msg = 'Sin conexión con la API de Claude.';
   else if (err instanceof Anthropic.APIError) msg = `Error de la API (${err.status ?? '?'}): ${err.message}`;
+  else if (err?.name === 'EncodingError' || /decode/i.test(err?.message || '')) msg = friendlyError(err);
   else msg = err?.message || String(err);
-  return msg.replace(/sk-ant-[\w-]+/g, 'sk-ant-…'); // nunca mostrar la clave en pantalla
+  return redact(msg); // nunca mostrar la clave en pantalla
 }
 
 const PAINTER_SYSTEM =

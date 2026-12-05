@@ -15,10 +15,31 @@ import { noteColor, chromaColor, rgbCss, NOTE_NAMES_ES } from './paint/notecolor
 import { Recorder, brandedCanvas, storyCard } from './recorder.js';
 import { readChallenge, challengeUrl, dailyChallenge, shareLink, gallery, slug, tabForMode } from './growth.js';
 import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
+import { toast } from './robust/toast.js';
+import { installGlobalHandlers } from './robust/handlers.js';
+import { initOfflineBanner } from './robust/online.js';
+import { registerServiceWorker } from './robust/pwa.js';
+import { canRecordVideo } from './robust/formats.js';
 
 const $ = (id) => document.getElementById(id);
 const FORMATS = { h: [1280, 720], v: [720, 1280], s: [1080, 1080] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Red de seguridad: errores inesperados → aviso discreto (la app sigue); y banner sin conexión
+installGlobalHandlers(toast);
+initOfflineBanner(toast);
+
+/** Grabador con plan B: si el navegador no puede grabar video, seguimos sin grabar y lo avisamos (queda el PNG). */
+function makeRecorder(canvas, stream, opts) {
+  try {
+    return new Recorder(canvas, stream, opts);
+  } catch (err) {
+    const reason = canRecordVideo() ? 'No pude arrancar la grabación de video' : 'Este navegador no graba video';
+    toast(`${reason}. Sigo igual y al final te dejo el cuadro en PNG y la tarjeta para compartir.`, { kind: 'warn', ms: 9000 });
+    console.warn('[sinestesia] grabación no disponible:', describeError(err));
+    return null;
+  }
+}
 
 // ---------- Utilidades de interfaz ----------
 let statusTimer;
@@ -105,6 +126,7 @@ $('btn-settings').addEventListener('click', () => {
   $('api-key').placeholder = settings.hasKey ? 'Clave guardada (escribe otra para reemplazarla)' : 'sk-ant-…';
   $('api-model').value = settings.model;
   $('api-remember').checked = settings.remember;
+  $('advanced').open = settings.hasKey; // sin clave, la sección avanzada arranca cerrada
   dlg.showModal();
 });
 dlg.addEventListener('close', () => {
@@ -112,7 +134,7 @@ dlg.addEventListener('close', () => {
     const typed = $('api-key').value.trim();
     settings.setApiKey(typed || settings.apiKey, $('api-remember').checked);
     settings.model = $('api-model').value;
-    status(settings.hasKey ? 'Ajustes guardados.' : 'Sin clave: se usará el análisis sin IA.');
+    status(settings.hasKey ? 'Ajustes guardados.' : 'Listo. Sin clave todo funciona igual, con el análisis en tu dispositivo.');
   }
   if (dlg.returnValue === 'clear') { settings.setApiKey('', false); status('Clave borrada.'); }
   syncAiToggles();
@@ -122,6 +144,7 @@ function syncAiToggles() {
   for (const id of ['music-ai', 'paint-ai']) {
     $(id).disabled = !settings.hasKey;
     $(id).checked = settings.hasKey;
+    $(id).closest('label').hidden = !settings.hasKey; // la opción de IA solo aparece si el usuario puso su clave
     $(`${id}-note`).hidden = settings.hasKey;
   }
 }
@@ -328,7 +351,7 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
     emo.stream = new ScoreStream(score, c, emo.out, {
       onStage: (s) => { if (s === 'synth') status(`${e.emoji} Arranco con la orquesta liviana mientras llegan los instrumentos grabados…`, 'busy'); },
     });
-    if (record) emo.rec = new Recorder(eCanvas, emo.dest.stream, { endCard: plaqueFor(id, dir, movement) });
+    if (record) emo.rec = makeRecorder(eCanvas, emo.dest.stream, { endCard: plaqueFor(id, dir, movement) });
     const t0 = await emo.stream.start();
     cancelAnimationFrame(emo.preRaf);
     if (gen !== emo.gen || t0 == null) return;
@@ -354,14 +377,24 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
     emo.raf = requestAnimationFrame(loop);
   } catch (err) {
     cancelAnimationFrame(emo.preRaf);
-    emo.stream?.stop();
+    cancelAnimationFrame(emo.raf);
+    emo.raf = 0;
+    disposeStream(emo.stream);
     emo.stream = null;
+    emo.rec?.dispose();
     emo.rec = null;
     status(`No pude componer: ${describeError(err)}`, 'error');
     resetEmotionButtons();
   } finally {
     emo.busy = false;
   }
+}
+
+/** Detiene una reproducción por tramos y suelta sus nodos de audio (sin esto cada corrida deja un bus colgado). */
+function disposeStream(stream, fade = 0) {
+  if (!stream) return;
+  stream.stop(fade);
+  setTimeout(() => { try { stream.bus?.disconnect(); } catch { /* ya */ } }, fade * 1000 + 250);
 }
 
 function resetEmotionButtons() {
@@ -380,7 +413,7 @@ async function finishEmotion(signed, { quiet = false } = {}) {
   $('emo-stop').disabled = true;
   $('emo-now').classList.remove('on');
   try {
-    emo.stream?.stop(signed ? 0.8 : 0.15);
+    disposeStream(emo.stream, signed ? 0.8 : 0.15);
     emo.stream = null;
     if (signed) { emo.painter?.sign(); letterDedication(emo.painter, emo.id, userName()); }
     const plaque = emo.painter ? plaqueFor(emo.id, emo.painter.dir, emo.movement) : null;
@@ -615,7 +648,7 @@ async function startMusic(record) {
       setBusy(M_BUTTONS, !music.direction || gen !== music.gen);
       return;
     }
-    if (record) music.rec = new Recorder(mCanvas, music.stream.stream, { endCard: { title: music.direction?.title, cta: '¿Qué cuadro pinta tu canción?' } });
+    if (record) music.rec = makeRecorder(mCanvas, music.stream.stream, { endCard: { title: music.direction?.title, cta: '¿Qué cuadro pinta tu canción?' } });
     $('music-stop').disabled = false;
     status(record ? 'Pintando y grabando…' : 'Pintando…', 'busy');
     const loop = () => {
@@ -624,7 +657,7 @@ async function startMusic(record) {
     };
     music.raf = requestAnimationFrame(loop);
   } catch (err) {
-    music.rec?.stop();
+    music.rec?.dispose();
     music.rec = null;
     setBusy([...M_BUTTONS, 'music-analyze', 'music-format'], false);
     status(describeError(err), 'error');
@@ -816,12 +849,12 @@ async function startPaint(record) {
       },
       onEnd: () => { if (gen === paint.gen) finishPaint(true); },
     });
-    if (record) paint.rec = new Recorder(pCanvas, paint.tour.stream.stream, { endCard: { title: paint.comp?.title, cta: '¿Cómo suena tu cuadro favorito?' } });
+    if (record) paint.rec = makeRecorder(pCanvas, paint.tour.stream.stream, { endCard: { title: paint.comp?.title, cta: '¿Cómo suena tu cuadro favorito?' } });
     $('paint-stop').disabled = false;
     status(record ? 'Recorriendo y grabando…' : 'Recorriendo el cuadro…', 'busy');
   } catch (err) {
     paint.tour.stop();
-    paint.rec?.stop();
+    paint.rec?.dispose();
     paint.rec = null;
     setBusy([...P_BUTTONS, 'paint-analyze', 'paint-format'], false);
     status(describeError(err), 'error');
@@ -925,6 +958,7 @@ async function applyChallenge(c, { autoplay = false } = {}) {
   if (tab) selectTab(tab);
   $('main').scrollIntoView({ behavior: 'auto' });
   if (c.mode === 'emocion') {
+    // la emoción ya quedó elegida arriba
   } else if (c.mode === 'cuadro') {
     const idx = PAINTINGS.findIndex((a) => slug(a.title) === c.art);
     if (idx < 0) { status('No encontré esa obra; elegí una de la galería.'); return; }
@@ -1014,7 +1048,21 @@ if (incoming) {
   tap.focus();
 }
 
+// ---------- Limpieza al cerrar o recargar la pestaña: nodos de audio, animaciones, grabadores y URLs ----------
+window.addEventListener('pagehide', (ev) => {
+  if (ev.persisted) { audioCtx?.suspend?.().catch(() => {}); return; } // bfcache: la página puede volver tal cual
+  stopIdle();
+  cancelAnimationFrame(emo.raf); cancelAnimationFrame(emo.preRaf);
+  stopLoop();
+  emo.stream?.stop(); emo.rec?.dispose();
+  music.rec?.dispose(); paint.rec?.dispose();
+  paint.tour?.stop();
+  mAudio.pause();
+  for (const id of ['emo-downloads', 'music-downloads', 'paint-downloads']) clearDownloads(id);
+  if (mAudio.src) URL.revokeObjectURL(mAudio.src);
+  audioCtx?.close?.().catch(() => {});
+  audioCtx = null;
+});
+
 // ---------- PWA ----------
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
+if (import.meta.env.PROD) registerServiceWorker(toast);

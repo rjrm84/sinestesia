@@ -107,7 +107,7 @@
           <input id="music-file" type="file" accept="audio/*" />
         </label>
         <label class="field">
-          <span>Título y artista (opcional, ayuda a la IA)</span>
+          <span>Título y artista (opcional)</span>
           <input id="music-title" type="text" placeholder="Claro de luna — Debussy" autocomplete="off" />
         </label>
         <div class="row">
@@ -116,7 +116,7 @@
             <select id="music-format"><option value="h">Horizontal 16:9</option><option value="v">Vertical 9:16 (Reels/TikTok)</option><option value="s">Cuadrado 1:1</option></select>
           </label>
         </div>
-        <p id="music-ai-note" class="hint small" hidden>Para usar Claude, agregá tu clave en «IA · Ajustes». Sin clave funciona igual con el análisis de la señal.</p>
+        <p id="music-ai-note" class="hint small" hidden>Opcional: si querés, sumá una IA desde Ajustes › Avanzado. Sin eso todo funciona igual, con el análisis de la señal.</p>
         <button id="music-analyze" class="primary" disabled>2 · Escuchar e interpretar</button>
         <div id="music-reading" class="reading" hidden></div>
         <div class="row actions">
@@ -154,7 +154,7 @@
             <select id="paint-format"><option value="h">Horizontal 16:9</option><option value="v">Vertical 9:16</option><option value="s">Cuadrado 1:1</option></select>
           </label>
         </div>
-        <p id="paint-ai-note" class="hint small" hidden>Para que Claude lea el cuadro, agregá tu clave en «IA · Ajustes». Sin clave se usa la lectura de color y luz.</p>
+        <p id="paint-ai-note" class="hint small" hidden>Opcional: si querés, sumá una IA desde Ajustes › Avanzado. Sin eso todo funciona igual, con la lectura de color y luz.</p>
         <button id="paint-analyze" class="primary" disabled>2 · Leer el cuadro</button>
         <div id="paint-reading" class="reading" hidden></div>
         <label class="field" id="paint-movement-field" hidden><span>Época de la música (detectada; podés cambiarla)</span>
@@ -208,15 +208,19 @@
 
   <dialog id="settings" aria-labelledby="settings-title">
     <form method="dialog" class="settings">
-      <h2 id="settings-title">Ajustes de IA</h2>
-      <p>Sinestesia funciona sin IA (análisis de señal e imagen). Con una clave de la API de Claude, la IA interpreta lo que siente al escuchar y lee los cuadros con visión.</p>
-      <label class="field"><span>Clave API de Anthropic</span>
-        <input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…" aria-describedby="key-warn" />
-      </label>
-      <label class="field"><span>Modelo</span><select id="api-model"></select></label>
-      <label class="check"><input id="api-remember" type="checkbox" /> Recordar la clave en este dispositivo</label>
+      <h2 id="settings-title">Ajustes</h2>
+      <p>Sinestesia anda completa sin claves y sin cuentas: la música se interpreta y los cuadros se leen acá mismo, en tu dispositivo.</p>
+      <details id="advanced" class="advanced">
+        <summary>Avanzado · IA con Claude (opcional)</summary>
+        <p>Si querés una interpretación más personal, podés usar tu propia clave de la API de Claude. No hace falta para nada de lo anterior.</p>
+        <label class="field"><span>Clave API de Anthropic</span>
+          <input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…" aria-describedby="key-warn" />
+        </label>
+        <label class="field"><span>Modelo</span><select id="api-model"></select></label>
+        <label class="check"><input id="api-remember" type="checkbox" /> Recordar la clave en este dispositivo</label>
+        <p class="warn" id="key-warn">La clave se guarda solo en este dispositivo (nunca en un servidor nuestro) y se envía directo a api.anthropic.com. Sin «Recordar», se borra al cerrar la pestaña. Usá una clave dedicada con límite de gasto bajo y no la guardes en equipos compartidos. Cada interpretación consume créditos de tu cuenta.</p>
+      </details>
       <p class="hint small">Instrumentos grabados: soundfont FluidR3_GM (Frank Wen), vía midi-js-soundfonts de Benjamin Gleitzman, licencia CC BY 3.0. Obras de Wikimedia Commons (dominio público).</p>
-      <p class="warn" id="key-warn">La clave se envía directamente a api.anthropic.com y nunca a otro servidor. Sin «Recordar», se borra al cerrar la pestaña. Usá una clave dedicada con límite de gasto bajo y no la guardes en equipos compartidos. Cada interpretación consume créditos de tu cuenta.</p>
       <div class="row actions">
         <button value="save" class="primary">Guardar</button>
         <button value="clear" class="ghost">Borrar clave</button>

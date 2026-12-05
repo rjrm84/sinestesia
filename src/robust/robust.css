@@ -1,0 +1,75 @@
+/* Avisos y banner de conexión. Arriba de todo, sin tapar la barra de estado de abajo. */
+.toasts {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(460px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 11px 16px;
+  border-radius: 14px;
+  font: 500 0.9rem/1.35 Inter, system-ui, sans-serif;
+  color: #f2e9da;
+  background: rgba(35, 28, 22, 0.95);
+  border: 1px solid #3a3028;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  animation: toast-in 0.22s ease-out both;
+}
+.toast[data-kind=error] { border-color: #ef8a7a; box-shadow: 0 0 0 1px #ef8a7a inset, 0 14px 34px rgba(0, 0, 0, 0.5); }
+.toast[data-kind=warn] { border-color: #d6a85a; }
+.toast-text { flex: 1; min-width: 0; }
+.toast-btn, .toast-x {
+  flex: none;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid #3a3028;
+  background: transparent;
+  color: #ecc883;
+  font: 600 0.85rem Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.toast-btn { padding: 0 12px; }
+.toast-x { width: 36px; color: #bcae9a; font-size: 1.2rem; line-height: 1; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+.offline-banner {
+  position: sticky;
+  top: 0;
+  z-index: 79;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: max(6px, env(safe-area-inset-top)) 14px 6px;
+  font: 500 0.82rem/1.3 Inter, system-ui, sans-serif;
+  color: #1c1309;
+  background: #ecc883;
+  text-align: center;
+}
+.offline-banner[hidden] { display: none; }
+.offline-banner:not([hidden]) ~ .toasts { top: 64px; }
+
+/* Ajustes › Avanzado (clave de IA opcional) */
+.check[hidden] { display: none; }
+.advanced { border: 1px solid var(--line, #3a3028); border-radius: 12px; padding: 0 14px; }
+.advanced[open] { padding-bottom: 14px; display: flex; flex-direction: column; gap: 14px; }
+.advanced > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font: 600 0.92rem Inter, system-ui, sans-serif;
+  color: var(--gold-hi, #ecc883);
+}

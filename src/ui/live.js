@@ -3,6 +3,7 @@
 // el acorde dominante si tocas algo polifónico, el pulso (BPM) y la intensidad (dB),
 // mientras el pintor pinta con lo que oye.
 import { LiveAnalyzer } from '../audio/features.js';
+import { micErrorMessage } from '../robust/messages.js';
 import './live.css';
 
 const ROLL_SECONDS = 10;
@@ -462,13 +463,7 @@ export function initLive({
     box.replaceChildren();
   }
 
-  function micError(err) {
-    const n = err?.name;
-    if (n === 'NotAllowedError' || n === 'SecurityError') return 'no diste permiso. Actívalo en los ajustes del navegador para este sitio.';
-    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'no se encontró ningún micrófono.';
-    if (n === 'NotReadableError') return 'otra aplicación está usando el micrófono.';
-    return err?.message || String(err);
-  }
+  const micError = micErrorMessage;
 
   function release() {
     cancelAnimationFrame(S.raf);
@@ -524,7 +519,8 @@ export function initLive({
     } catch (err) {
       S.rec = null;
       setButtons();
-      status(err?.message || String(err), 'error');
+      status('No pude grabar el video en este navegador. Seguí tocando igual: al terminar te llevás el cuadro en PNG.', 'error');
+      console.warn('[sinestesia] grabación no disponible:', err?.message || err);
     }
   }
 
