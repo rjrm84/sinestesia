@@ -16,7 +16,7 @@ Los videos se exportan en **16:9, 9:16 (Reels/TikTok/Shorts) o 1:1**.
 
 ## Novedades
 
-- **Orquesta con instrumentos grabados**: 44 timbres reales (cuerdas, violín, violonchelo, oboe, fagot, trompeta, trompa, coro, órgano, clave, laúd, koto, shakuhachi, timbales…) de la soundfont FluidR3_GM, con humanización, dinámica, bucles para notas largas y reverb de sala; síntesis propia como respaldo.
+- **Orquesta con instrumentos grabados de verdad**: cuerdas por secciones (sostenido, staccato, pizzicato, trémolo), metales, maderas, arpa, timbales, percusión y piano de cola, grabados nota a nota con 2 capas de dinámica y round-robin (paquete propio en `public/samples/`, se descarga por instrumento solo cuando suena). Humanización, legato, swells, disposición orquestal en el estéreo, sala de conciertos real por convolución, compresor y limitador. Coro, celesta, clave y timbres étnicos o sintéticos vienen de la soundfont FluidR3_GM; síntesis propia como respaldo.
 - **10 emociones con su teoría musical**: modo, escala, intervalos firma, progresiones, tempo, orquestación y arco dramático (intro → clímax con redoble de timbal → resolución o suspensión). La tarjeta «Las notas de la…» lo explica.
 - **17 movimientos artísticos**: medieval, gótico, renacimiento, barroco, rococó, clasicismo, romanticismo, impresionismo, postimpresionismo, modernismo, expresionismo, cubismo, surrealismo, abstracción, ukiyo-e, pop art y minimalismo. Cada uno con su lenguaje musical (organum, polifonía con imitación, bajo continuo con trinos, bajo Alberti, rubato romántico, acordes paralelos, koto pentatónico, patrones de Reich…) y pictórico.
 - **El cuadro canta en su época**: la galería (y Claude) identifican el movimiento de la obra; puedes cambiarlo.
@@ -95,7 +95,8 @@ src/
   recorder.js          grabación de video (MP4 si el navegador puede, si no WebM)
   robust/              avisos (toast), banner sin conexión, errores globales, mensajes amables y formatos de grabación
 test/                  pruebas unitarias (Vitest) y prueba de humo con Chrome (smoke.mjs)
-public/                manifest, service worker (offline) e iconos
+public/                manifest, service worker (offline), iconos y samples/ (paquete de muestras)
+scripts/build-samples.py  genera public/samples/ desde las fuentes originales
 docs/IDEAS.md          15 ideas del nicho, modelo de negocio y hoja de ruta
 docs/ROADMAP-VIRAL.md  qué ya salió para que sea viral y qué viene
 ```
@@ -106,7 +107,8 @@ Ver [docs/IDEAS.md](docs/IDEAS.md): portadas y loops para músicos, cuadros "par
 
 ## Créditos
 
-- Instrumentos grabados: soundfont **FluidR3_GM** (Frank Wen), servida por [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) de Benjamin Gleitzman, licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- Instrumentos grabados: VSCO-2 CE (CC0), Salamander Grand Piano (CC BY 3.0) y sala Usina del Arte de OpenAIR (CC BY 4.0). Detalle completo en [CREDITS.md](CREDITS.md).
+- Instrumentos de respaldo: soundfont **FluidR3_GM** (Frank Wen), servida por [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) de Benjamin Gleitzman, licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - Obras de arte: Wikimedia Commons (dominio público).
 
 ## Licencia

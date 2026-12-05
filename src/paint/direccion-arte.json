@@ -15,7 +15,7 @@
       "acento": "#FFF1C9",
       "luz": { "direccion": "alta, desde arriba-derecha, sol de media manana", "dureza": 0.55, "temperatura": "calida" },
       "contraste": 0.55,
-      "pincelada": { "tipo": "toques cortos y gordos, como coma", "largo": "corto", "flujo": "radial hacia afuera desde el foco", "carga_empaste": 0.8 },
+      "pincelada": { "tipo": "toques cortos y gordos, como coma", "largo": "corto", "flujo": "radial hacia afuera desde el foco", "carga_empaste": 0.55 },
       "composicion": "foco en el tercio superior, luz que estalla y se abre; diagonales ascendentes",
       "referencia": "impresionismo a plein air, luz de verano",
       "textura": "empaste alto en luces, tela visible en el cielo",
@@ -52,7 +52,7 @@
       "composicion": "un solo punto de luz chico rodeado de negro (85% sombra)",
       "referencia": "tenebrismo barroco, luz de vela",
       "textura": "negros profundos lisos, empaste solo alrededor de la llama",
-      "vineta": 0.85
+      "vineta": 0.9
     },
     "ira": {
       "paleta": ["#120504", "#4A0F0A", "#8E1F14", "#D6452F", "#FF8A2A", "#FFE08A"],
@@ -92,7 +92,7 @@
       "acento": "#FFF6A8",
       "luz": { "direccion": "multiple, desde el centro hacia afuera", "dureza": 0.7, "temperatura": "calida y saturada" },
       "contraste": 0.75,
-      "pincelada": { "tipo": "salpicones y latigazos curvos", "largo": "largo", "flujo": "espiral expansiva", "carga_empaste": 0.9 },
+      "pincelada": { "tipo": "salpicones y latigazos curvos", "largo": "largo", "flujo": "espiral expansiva", "carga_empaste": 0.55 },
       "composicion": "foco central que explota; el cuadro parece moverse",
       "referencia": "fauvismo / expresionismo abstracto gestual",
       "textura": "empaste alto, gotas y salpicaduras",
