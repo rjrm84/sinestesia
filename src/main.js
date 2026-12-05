@@ -177,6 +177,7 @@ movementOptions($('paint-movement'));
 $('emo-movement').addEventListener('change', () => { syncEraChips(); renderEmotionNotes(); });
 
 // Línea de tiempo de épocas: chips que manejan el mismo <select> (enlaces y retos siguen igual)
+const eraLabel = (s) => esc(s).replaceAll('Renacimiento', 'Renaci&shy;miento').replaceAll('Impresionismo', 'Impresio&shy;nismo');
 const ERA_CHIPS = [{ id: '', year: '', label: 'Automático', icon: '✦' }, ...ERAS.map((e) => ({ ...e, icon: MOVEMENTS[e.id].emoji }))];
 ERA_CHIPS.forEach((era, i) => {
   const b = document.createElement('button');
@@ -185,13 +186,12 @@ ERA_CHIPS.forEach((era, i) => {
   b.dataset.era = era.id;
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-label', era.year ? `${era.label}, ${era.year}` : 'Automático: la época la elige la emoción');
-  b.innerHTML = `<span class="i" aria-hidden="true">${era.icon}</span><span class="l">${esc(era.label)}</span>${era.year ? `<span class="y" aria-hidden="true">${era.year}</span>` : ''}`;
+  b.innerHTML = `<span class="i" aria-hidden="true">${era.icon}</span><span class="l">${eraLabel(era.label)}</span>${era.year ? `<span class="y" aria-hidden="true">${era.year}</span>` : ''}`;
   b.addEventListener('click', () => {
     if (emo.busy) return;
     $('emo-movement').value = era.id;
-    syncEraChips(true);
+    syncEraChips();
     renderEmotionNotes();
-    status(era.id ? `${era.icon} ${era.label} (${era.year}): tocá «Pintar lo que siento» o una emoción.` : 'Época automática: la elige la emoción.');
   });
   b.addEventListener('keydown', (ev) => {
     const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
