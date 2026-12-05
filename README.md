@@ -56,13 +56,29 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`. Para la IA, pulsa **IA · Ajustes** y pega tu clave de la API de Anthropic. Por defecto la clave vive solo en la pestaña; con «Recordar» se guarda en este dispositivo. Siempre se envía directamente a `api.anthropic.com`. Modelo por defecto: `claude-opus-5-5`.
+Abre `http://localhost:5173`. **No hace falta ninguna clave**: la app anda completa sin IA. Si querés la interpretación con Claude (opcional), abrí **Ajustes › Avanzado** y pegá tu clave de la API de Anthropic. Por defecto la clave vive solo en la pestaña; con «Recordar» se guarda en este dispositivo (nunca en un servidor nuestro, y nunca se escribe en la consola). Siempre se envía directamente a `api.anthropic.com`. Modelo por defecto: `claude-opus-5-5`.
 
 > **Seguridad:** la clave se usa desde el navegador. Usa una clave dedicada con límite de gasto. Para un despliegue público con usuarios, conviene pasar las llamadas por un pequeño proxy con cuotas (ver hoja de ruta). La versión de producción incluye una CSP que solo permite conexiones a la API de Anthropic.
 
+## Pruebas
+
+```bash
+npm run lint         # ESLint (configuración mínima, eslint.config.js)
+npm test             # unitarias con Vitest: análisis de audio, mapeo sonido→color, épocas, emociones, retos, errores amables
+npm run test:smoke   # compila y abre la app en Chrome headless (vite preview): carga, tocar una emoción,
+                     # sin errores de consola, lienzo pintado, sin conexión, micrófono denegado…
+npm run check        # las tres juntas
+```
+
+La prueba de humo usa `playwright-core` con el Chrome del sistema (`/usr/bin/google-chrome`; otra ruta con `CHROME_PATH=…`). Con `SHOTS_DIR=carpeta` guarda capturas a 390×844.
+
+En cada pull request corre `.github/workflows/ci.yml` (lint, pruebas, compilación y prueba de humo).
+
 ## Despliegue
 
-Cada push a `main` compila y publica en **GitHub Pages** (`.github/workflows/deploy.yml`). En el repositorio, ve a *Settings → Pages → Source: GitHub Actions*.
+Cada push a `main` compila y publica en **GitHub Pages** (`.github/workflows/deploy.yml`), pero **solo si pasan** el lint, las pruebas y la prueba de humo; no hay aprobación manual, el único freno son las pruebas. En el repositorio, ve a *Settings → Pages → Source: GitHub Actions*. Para que un cambio no pueda llegar a `main` sin pasar el CI, se puede activar la protección de rama con el check «test» como requerido.
+
+El service worker se versiona solo: el nombre de la caché sale del hash del build, así que cada versión limpia las cachés viejas al activarse.
 
 ## Estructura
 
@@ -77,9 +93,12 @@ src/
   compose/tour.js      recorrido de cámara sincronizado con la música
   ai/claude.js         Claude: interpretMusic() y readPainting() con salidas JSON estructuradas
   recorder.js          grabación de video (MP4 si el navegador puede, si no WebM)
+  robust/              avisos (toast), banner sin conexión, errores globales, mensajes amables y formatos de grabación
+test/                  pruebas unitarias (Vitest) y prueba de humo con Chrome (smoke.mjs)
 public/                manifest, service worker (offline), iconos y samples/ (paquete de muestras)
 scripts/build-samples.py  genera public/samples/ desde las fuentes originales
 docs/IDEAS.md          15 ideas del nicho, modelo de negocio y hoja de ruta
+docs/ROADMAP-VIRAL.md  qué ya salió para que sea viral y qué viene
 ```
 
 ## Ideas y hoja de ruta

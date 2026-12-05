@@ -604,7 +604,7 @@ function ukiyoe(S) {
   g.fillStyle = gr; g.fillRect(0, 0, W, hz * 0.6);
   // Fibras del papel
   for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(120,100,70,${0.05 + R() * 0.06})`; g.lineWidth = 1; const x = R() * W, y = R() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 18, y + (R() - 0.5) * 6); g.stroke(); }
-  if (S.has('fuji') || true) fuji(S, W * 0.68, hz, P * 0.16);
+  fuji(S, W * 0.68, hz, P * 0.16);
   // mar plano
   g.fillStyle = 'rgba(52,86,140,0.95)'; g.fillRect(0, hz, W, H - hz);
   g.strokeStyle = 'rgba(236,224,196,0.7)'; g.lineWidth = 2;

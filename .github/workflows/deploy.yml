@@ -1,5 +1,7 @@
 name: Desplegar en GitHub Pages
 
+# Cada push a main se publica solo, pero únicamente si pasan el lint, las pruebas, la compilación
+# y la prueba de humo. No hay aprobación manual: el único freno son las pruebas.
 on:
   push:
     branches: [main]
@@ -17,6 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,13 +27,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
+      - run: node test/smoke.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
-    needs: build
+    needs: build # si algo de arriba falla, no se publica
     runs-on: ubuntu-latest
     environment:
       name: github-pages

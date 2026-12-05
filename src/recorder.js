@@ -2,13 +2,7 @@
 // Cada video lleva una marca discreta y una pantalla final con el enlace: cada video
 // compartido es una invitación a probar Sinestesia.
 
-const TYPES = [
-  ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'mp4'],
-  ['video/mp4', 'mp4'],
-  ['video/webm;codecs=vp9,opus', 'webm'],
-  ['video/webm;codecs=vp8,opus', 'webm'],
-  ['video/webm', 'webm'],
-];
+import { pickVideoType, extOfMime, canRecordVideo } from './robust/formats.js';
 
 export const BRAND_URL = 'rjrm84.github.io/sinestesia';
 const GOLD = '#ecc883';
@@ -132,13 +126,13 @@ export class Recorder {
    * @param {{fps?: number, brand?: boolean, endCard?: {title?: string, cta?: string}}} [opts]
    */
   constructor(canvas, audioStream, opts = {}) {
-    if (typeof MediaRecorder === 'undefined') throw new Error('Este navegador no puede grabar video.');
+    if (!canRecordVideo()) throw new Error('Este navegador no puede grabar video.');
     const o = typeof opts === 'number' ? { fps: opts } : opts;
     this.fps = o.fps || 30;
     this.brand = o.brand !== false;
     this.endCard = o.endCard || {};
     this.src = canvas;
-    const [mime, ext] = TYPES.find(([t]) => MediaRecorder.isTypeSupported(t)) || ['', 'webm'];
+    const [mime, ext] = pickVideoType((t) => MediaRecorder.isTypeSupported(t));
     this.ext = ext;
 
     // Lienzo compuesto: cuadro + marca (los lienzos de la app quedan limpios)
@@ -150,14 +144,31 @@ export class Recorder {
     this.frame();
     this.timer = setInterval(() => this.frame(), 1000 / this.fps);
 
-    const stream = new MediaStream([
-      ...this.out.captureStream(this.fps).getVideoTracks(),
-      ...(audioStream ? audioStream.getAudioTracks() : []),
-    ]);
-    this.rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), videoBitsPerSecond: 5_000_000 });
-    this.chunks = [];
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-    this.rec.start(1000);
+    try {
+      this.tracks = this.out.captureStream(this.fps).getVideoTracks();
+      const stream = new MediaStream([...this.tracks, ...(audioStream ? audioStream.getAudioTracks() : [])]);
+      try {
+        this.rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), videoBitsPerSecond: 5_000_000 });
+      } catch {
+        this.rec = new MediaRecorder(stream); // el navegador elige el formato (iOS viejo, WebViews)
+      }
+      this.chunks = [];
+      this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+      this.rec.start(1000);
+    } catch (err) {
+      this.dispose(); // sin esto el temporizador de cuadros quedaría vivo para siempre
+      throw err;
+    }
+  }
+
+  /** Libera el temporizador, las pistas de video y la referencia a los lienzos. Se puede llamar más de una vez. */
+  dispose() {
+    clearInterval(this.timer);
+    this.timer = 0;
+    try { if (this.rec && this.rec.state !== 'inactive') this.rec.stop(); } catch { /* ya */ }
+    for (const t of this.tracks || []) { try { t.stop(); } catch { /* ya */ } }
+    this.tracks = [];
+    this.snapshot = null;
   }
 
   frame() {
@@ -184,9 +195,15 @@ export class Recorder {
     }
     clearInterval(this.timer);
     return new Promise((resolve) => {
-      this.rec.onstop = () => resolve({ blob: new Blob(this.chunks, { type: this.rec.mimeType || `video/${this.ext}` }), ext: this.ext });
-      if (this.rec.state !== 'inactive') this.rec.stop();
-      else this.rec.onstop();
+      const done = () => {
+        const type = this.rec.mimeType || `video/${this.ext}`;
+        const blob = new Blob(this.chunks, { type });
+        this.chunks = [];
+        this.dispose();
+        resolve({ blob, ext: extOfMime(type, this.ext) });
+      };
+      this.rec.onstop = done;
+      if (this.rec.state !== 'inactive') { try { this.rec.stop(); } catch { done(); } } else done();
     });
   }
 }

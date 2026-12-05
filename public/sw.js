@@ -45,7 +45,7 @@ self.addEventListener('fetch', (e) => {
           if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
           return res;
         })
-        .catch(() => caches.match('./index.html')),
+        .catch(() => caches.match('./index.html').then((hit) => hit || offlinePage())),
     );
     return;
   }
@@ -57,3 +57,12 @@ self.addEventListener('fetch', (e) => {
     })),
   );
 });
+
+// Sin red y sin nada en caché (primera visita sin conexión): una página mínima en vez del error del navegador.
+function offlinePage() {
+  const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>Sinestesia · sin conexión</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#14100c;color:#f2e9da;font:18px/1.5 system-ui,sans-serif;text-align:center;padding:24px">'
+    + '<main><h1 style="font-weight:500">Sin conexión</h1><p>Abrí Sinestesia una vez con internet y después anda también sin conexión.</p>'
+    + '<p><a style="color:#ecc883" href="./">Reintentar</a></p></main>';
+  return new Response(html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
