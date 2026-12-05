@@ -59,7 +59,7 @@ export function initLive({
         <div class="live-note" id="live-note" data-state="idle">
           <span class="live-note-label" id="live-note-label">Nota</span>
           <span class="live-note-name" id="live-note-name">—</span>
-          <span class="live-note-sub" id="live-note-sub">Activa el micrófono para empezar</span>
+          <span class="live-note-sub" id="live-note-sub">Activá el micrófono para empezar</span>
         </div>
 
         <div class="live-tuner" id="live-tuner" data-state="idle" aria-hidden="true">
@@ -115,7 +115,7 @@ export function initLive({
     </div>
     <figure class="stage" data-format="h">
       <canvas id="live-canvas" width="1280" height="720" role="img" aria-label="Lienzo en vivo: pintura generada con el sonido del micrófono" aria-describedby="live-canvas-desc"></canvas>
-      <figcaption id="live-canvas-desc" class="sr-only">Activa el micrófono: el cuadro se pinta en tiempo real con la nota, el pulso y la intensidad de lo que suena.</figcaption>
+      <figcaption id="live-canvas-desc" class="sr-only">Activá el micrófono: el cuadro se pinta en tiempo real con la nota, el pulso y la intensidad de lo que suena.</figcaption>
       <div class="live-badge" id="live-badge" aria-hidden="true"><i></i><span>—</span></div>
     </figure>`;
 

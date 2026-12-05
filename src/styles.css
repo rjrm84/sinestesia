@@ -1007,3 +1007,143 @@ dialog::backdrop { background: rgba(10, 8, 6, 0.7); backdrop-filter: blur(4px); 
 .gallery-grid .g-t { font-size: 0.85rem; padding: 8px 10px 2px; color: var(--ink, #f2e9da); }
 .gallery-grid .g-d { font-size: 0.75rem; padding: 0 10px 10px; color: var(--muted, #bcae9a); }
 .gallery-grid .g-del { position: absolute; top: 6px; right: 6px; min-height: 32px; min-width: 32px; padding: 0; border-radius: 50%; background: rgba(10, 8, 6, 0.7); font-size: 0.9rem; }
+
+/* =====================================================================
+   PRIMERA PANTALLA (10 s): el lienzo pintándose ES la portada.
+   Debajo: título, una fila de 10 chips de emoción y UN solo botón dorado.
+   ===================================================================== */
+.hero {
+  min-height: 0;
+  padding: 0;
+  display: block;
+  overflow: visible;
+  background: var(--night);
+}
+.hero::before { content: none; }
+.hero-stage {
+  --dock-h: 196px;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  display: block;
+  height: calc(100svh - var(--dock-h));
+  min-height: 340px;
+  max-height: 1100px;
+  overflow: hidden;
+  background: #0b0907;
+}
+.hero-stage::before, .hero-stage::after { content: none; }
+.hero-stage canvas,
+.hero-stage[data-format=v] canvas,
+.hero-stage[data-format=s] canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  padding: 0; border-radius: 0; box-shadow: none; background: none;
+  object-fit: cover; object-position: 50% 38%;
+}
+.hero-stage .hero-bar {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 2;
+  padding: max(10px, env(safe-area-inset-top)) var(--gutter) 24px;
+  background: linear-gradient(180deg, rgba(20,16,12,0.7), transparent);
+}
+.hero-stage .brand { font-size: 1.2rem; }
+.hero-stage .brand img { width: 26px; height: 26px; }
+button.small { min-height: 40px; min-width: 40px; padding: 6px 10px; font-size: 1.1rem; }
+.hero-title {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
+  padding: 64px var(--gutter) 14px;
+  background: linear-gradient(180deg, transparent, rgba(20,16,12,0.72) 55%, var(--night));
+  pointer-events: none;
+}
+.hero-title h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.9rem, 8.4vw, 3.6rem); line-height: 1.02; letter-spacing: -0.01em; text-shadow: 0 2px 18px rgba(0,0,0,0.6); }
+.hero-title h1 em { font-style: italic; color: var(--gold-hi); }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-title { animation: rise 0.9s 0.9s var(--ease) both; }
+  .hero-dock > * { animation: rise 0.8s var(--ease) both; }
+  .hero-dock > :nth-child(1) { animation-delay: 1.6s; }
+  .hero-dock > :nth-child(2) { animation-delay: 2.1s; }
+  .hero-dock > :nth-child(3) { animation-delay: 2.5s; }
+}
+body.playing .hero-title, body.painted .hero-title { opacity: 0; transition: opacity 0.8s var(--ease); }
+body.painted .hero-stage canvas { object-fit: contain; }
+.hero-stage .now-playing { z-index: 2; }
+
+.hero-dock {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 6px var(--gutter) 14px;
+  max-width: 760px; margin: 0 auto;
+}
+.emo-chips {
+  display: flex; gap: 8px;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 4px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+}
+.emo-chips::-webkit-scrollbar { display: none; }
+.emo-chips .emo {
+  flex: none; scroll-snap-align: center;
+  min-height: 40px; padding: 7px 13px 7px 10px; gap: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--c) 10%, var(--wall));
+  border: 1px solid color-mix(in oklab, var(--c) 40%, var(--line));
+}
+.emo-chips .emo .e { font-size: 1.05rem; }
+.emo-chips .emo .l { font-size: 0.9rem; white-space: nowrap; }
+.emo-chips .emo[aria-checked=true] { background: color-mix(in oklab, var(--c) 28%, var(--wall)); border-color: var(--c); box-shadow: 0 0 18px -4px var(--c); }
+
+.hero-actions { display: flex; gap: 10px; }
+.hero-actions > button { flex: 1; }
+button.gold {
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  border: 1px solid color-mix(in oklab, var(--accent-emo) 70%, var(--gold));
+  color: var(--gold-ink); font-weight: 600;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.35) inset, 0 10px 34px -10px var(--emo-glow);
+}
+button.gold:hover:not(:disabled) { background: linear-gradient(180deg, #f4d697, var(--gold-hi)); }
+.hero-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.name-field { flex: 1 1 120px; min-width: 0; }
+.name-field input {
+  width: 100%; min-height: 40px; padding: 8px 14px; border-radius: 999px;
+  font: 400 0.95rem var(--sans); color: var(--ink);
+  background: var(--wall); border: 1px solid var(--line);
+}
+button.link { background: none; border: none; min-height: 40px; padding: 6px 4px; color: var(--gold-hi); font-weight: 600; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
+.hero-dock .downloads:empty { display: none; }
+.hero-dock .downloads .dl.gold { width: 100%; }
+
+/* «Tocá para empezar»: un solo toque desbloquea el audio en un reto */
+.tap-start {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
+  border: 0; border-radius: 0;
+  background: radial-gradient(60% 45% at 50% 50%, rgba(20,16,12,0.35), rgba(20,16,12,0.78));
+  color: var(--ink); text-align: center; padding: 24px;
+}
+.tap-start[hidden] { display: none; }
+.tap-start .tap-k { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: clamp(2rem, 9vw, 3.4rem); line-height: 1; }
+.tap-start .tap-what { font: 600 0.82rem var(--sans); text-transform: uppercase; letter-spacing: 0.06em; color: var(--gold-hi); }
+@media (prefers-reduced-motion: no-preference) {
+  .tap-start .tap-k { animation: tap-pulse 1.8s ease-in-out infinite; }
+}
+@keyframes tap-pulse { 50% { transform: scale(1.05); opacity: 0.85; } }
+
+[hidden] { display: none !important; }
+
+/* Pestañas: las 4 entran a 390 px (ícono + etiqueta corta) */
+.tabs { gap: 2px; padding: 8px max(8px, var(--gutter)); overflow-x: visible; }
+.tabs [role=tab] { flex: 1 1 0; min-width: 0; padding: 8px 4px; gap: 6px; font-size: 0.9rem; }
+.tabs [role=tab] .ti { font-size: 1rem; line-height: 1; }
+.tabs [role=tab]::after { left: 22%; right: 22%; }
+@media (max-width: 340px) { .tabs [role=tab] { flex-direction: column; gap: 2px; font-size: 0.75rem; } }
+@media (min-width: 720px) { .tabs [role=tab] { flex: 0 1 auto; padding: 10px 18px; } }
+
+/* Reto del día: debajo del pliegue, tarjeta liviana */
+.daily { margin: 8px auto 28px; max-width: 720px; width: calc(100% - 2 * var(--gutter)); }
+
+@media (min-width: 960px) {
+  .hero-stage { --dock-h: 190px; }
+  .hero-stage canvas { object-fit: contain; }
+  #panel-emotion { grid-template-columns: minmax(0, 720px); justify-content: center; }
+}

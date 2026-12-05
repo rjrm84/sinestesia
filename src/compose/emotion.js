@@ -235,7 +235,8 @@ export function emotionSections(id, { intensity = 0.8, seconds = 48, seed = 1, m
   // Exposición con la progresión principal y desarrollo con la segunda (las que la tarjeta explica)
   const [progA, progB] = progressionsFor(id, movement);
   const len = progA.length;
-  const bars = Math.max(8, Math.round(seconds / bar / len) * len);
+  // Piezas cortas (Reels: 10–15 s) no se redondean a progresiones completas
+  const bars = seconds < 24 ? Math.max(2, Math.round(seconds / bar)) : Math.max(8, Math.round(seconds / bar / len) * len);
   const half = Math.floor(bars / len / 2) * len;
   const arc = ARCS[e.arc];
   const sections = [];
@@ -540,6 +541,23 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
   }
 
   return { events: ev, duration: t + 2.5, timeline, tempo };
+}
+
+/**
+ * Partitura que dura lo pedido (±1,5 s) también en piezas cortas: compone y, si el final
+ * y la cola la alargan, recorta compases. Para Reels de 10–15 s.
+ */
+export function composeFitted(id, { intensity = 0.8, seconds = 15, seed = 1, movement } = {}) {
+  let target = seconds;
+  let out;
+  for (let k = 0; k < 6; k++) {
+    const { tempo, sections } = emotionSections(id, { intensity, seconds: target, seed, movement });
+    const score = compose({ emotion: id, sections, tempo, seed, movement });
+    out = { tempo, sections, score };
+    if (seconds >= 24 || score.duration <= seconds + 1.5 || sections.length <= 2) break;
+    target -= Math.max(1, score.duration - seconds) * 0.8;
+  }
+  return out;
 }
 
 /** Programa una partitura en una Orchestra (en vivo o en OfflineAudioContext). */

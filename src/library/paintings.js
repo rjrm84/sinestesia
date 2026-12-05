@@ -1,17 +1,20 @@
-// Galería de obras de dominio público servidas por Wikimedia Commons (con CORS abierto,
-// así que se pueden analizar en el lienzo y grabar en video).
+// Galería de obras de dominio público (Wikimedia Commons). Se sirven desde la propia app
+// (public/art/, mismo origen): no dependen de los límites de Wikimedia (429/422) y se
+// pueden analizar en el lienzo y grabar en video sin problemas de CORS.
 
-const W = 'https://upload.wikimedia.org/wikipedia/commons/thumb';
+import { slug } from '../growth.js';
+
+const BASE = import.meta.env?.BASE_URL ?? './';
 const art = (path, file, title, author, hint, movement) => ({
   title, author, movement, hint: `${title} — ${author}${hint ? `. ${hint}` : ''}`,
-  src: `${W}/${path}/${file}/1280px-${file}`,
-  thumb: `${W}/${path}/${file}/330px-${file}`,
+  src: `${BASE}art/${slug(title)}.jpg`,
+  thumb: `${BASE}art/${slug(title)}-330.jpg`,
   credit: `https://commons.wikimedia.org/wiki/File:${decodeURIComponent(file)}`,
 });
 
 export const PAINTINGS = [
   art('1/18', 'D%C3%BCrer_Melancholia_I.jpg', 'Melencolia I', 'Alberto Durero, 1514', 'Grabado: ángel pensativo, poliedro, cuadrado mágico, cometa', 'renacimiento'),
-  art('e/ea', 'Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg', 'La noche estrellada', 'Vincent van Gogh, 1889', '', 'postimpresionismo'),
+  art('6/66', 'VanGogh-starry_night_ballance1.jpg', 'La noche estrellada', 'Vincent van Gogh, 1889', '', 'postimpresionismo'),
   art('a/a5', 'Tsunami_by_hokusai_19th_century.jpg', 'La gran ola de Kanagawa', 'Katsushika Hokusai, c. 1831', '', 'ukiyoe'),
   art('b/b9', 'Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg', 'El caminante sobre el mar de nubes', 'Caspar David Friedrich, 1818', '', 'romanticismo'),
   art('c/c5', 'Edvard_Munch%2C_1893%2C_The_Scream%2C_oil%2C_tempera_and_pastel_on_cardboard%2C_91_x_73_cm%2C_National_Gallery_of_Norway.jpg', 'El grito', 'Edvard Munch, 1893', '', 'expresionismo'),

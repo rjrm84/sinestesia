@@ -5,6 +5,7 @@
 //   ?modo=cuadro&obra=la-noche-estrellada&epoca=postimpresionismo
 //   ?modo=musica&pieza=bach
 //   ?modo=vivo
+//   &de=Nombre (quién manda el reto; se muestra en «Tocá para empezar»)
 
 const BASE = () => `${location.origin}${location.pathname}`;
 export const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -23,10 +24,11 @@ export function readChallenge(search = location.search) {
     emotion: p.get('emocion') || undefined,
     movement: p.get('epoca') || undefined,
     intensity: num('intensidad', 0.3, 1),
-    seconds: num('duracion', 30, 60),
+    seconds: num('duracion', 10, 60),
     format: ['h', 'v', 's'].includes(p.get('formato')) ? p.get('formato') : undefined,
     art: p.get('obra') || undefined,
     piece: p.get('pieza') || undefined,
+    from: (p.get('de') || '').replace(/[<>]/g, '').trim().slice(0, 28) || undefined,
   };
 }
 
@@ -41,6 +43,7 @@ export function challengeUrl(c) {
   if (c.format) p.set('formato', c.format);
   if (c.art) p.set('obra', c.art);
   if (c.piece) p.set('pieza', c.piece);
+  if (c.from) p.set('de', c.from);
   return `${BASE()}?${p.toString()}`;
 }
 
