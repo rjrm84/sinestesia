@@ -1,5 +1,6 @@
 import { analyzeBuffer, LiveAnalyzer } from './audio/features.js';
 import { Painter, STYLE_NAMES } from './paint/painter.js';
+import { OilPainter } from './paint/oil.js';
 import { heuristicDirection } from './paint/direction.js';
 import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compose/image.js';
 import { MUSIC, renderPiece } from './library/music.js';
@@ -234,7 +235,7 @@ function startIdle(id) {
   selectEmotion(id);
   setCanvasFormat(eCanvas, 'v');
   const dir = { ...emotionDirection(id, 0.7), tempo: (EMOTIONS[id].tempo[0] + EMOTIONS[id].tempo[1]) / 2, tonic: EMOTIONS[id].tonic, captions: [] };
-  emo.painter = new Painter(eCanvas, dir);
+  emo.painter = new OilPainter(eCanvas, { ...dir, emotion: id });
   const T = 26; // s hasta que el cuadro idle queda terminado (después se detiene: ahorra batería)
   const t0 = performance.now();
   let last = 0;
@@ -247,7 +248,7 @@ function startIdle(id) {
     if (t < T && !REDUCED) emo.idle = requestAnimationFrame(loop);
     else emo.idle = 0;
   };
-  if (REDUCED) { for (let k = 0; k < 120; k++) emo.painter.step(idleFeatures(id, k / 4), Math.min(0.9, k / 140)); }
+  if (REDUCED) emo.painter.finishAll(idleFeatures(id, 0));
   else emo.idle = requestAnimationFrame(loop);
 }
 function stopIdle() { cancelAnimationFrame(emo.idle); emo.idle = 0; }
@@ -309,7 +310,8 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
     setCanvasFormat(eCanvas, format);
     const dir = { ...emotionDirection(id, intensity), tempo, tonic: EMOTIONS[id].tonic, movement: movement ? MOVEMENTS[movement].paint : undefined };
     if (movement) dir.title = `${EMOTIONS[id].label} · ${MOVEMENTS[movement].label}`;
-    emo.painter = new Painter(eCanvas, dir);
+    // Sin movimiento elegido: óleo con claroscuro (direccion-arte.json). Con movimiento: su estilo.
+    emo.painter = movement ? new Painter(eCanvas, dir) : new OilPainter(eCanvas, { ...dir, emotion: id });
     eCanvas.setAttribute('aria-label', `Pintura: ${dir.title}`);
     $('emo-desc').textContent = `${dir.title}. ${dir.interpretation}`;
     emo.score = score;
