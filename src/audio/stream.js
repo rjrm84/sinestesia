@@ -4,13 +4,14 @@
 // música arranque en menos de un segundo; si las muestras grabadas tardan, ese primer tramo
 // sale con la orquesta sintética liviana y los siguientes ya usan las grabaciones.
 
-import { SampleBank, SampledOrchestra, SAMPLE_MAP } from './sampler.js';
+import { SampleBank, SampledOrchestra, requestsFor, warmup } from './sampler.js';
 import { Orchestra } from './orchestra.js';
 import { schedule } from '../compose/emotion.js';
 
 const RATE = 44100;
 const TAIL = 3.2; // s de cola (reverb y relajación) que se renderizan después de cada tramo
 const bank = new SampleBank();
+warmup(); // manifiesto del paquete y sala: se piden apenas carga la app
 
 /** Convierte los golpes de timbal afinados en notas de la muestra grabada (igual que renderScore). */
 export function prepareEvents(score) {
@@ -37,16 +38,7 @@ export function eventsIn(events, a, b) {
   return events.filter((e) => e.t >= a && e.t < b);
 }
 
-function sampleRequests(events) {
-  const seen = new Set();
-  const req = [];
-  for (const e of events) {
-    if (e.k !== 'n' || !SAMPLE_MAP[e.inst]) continue;
-    const key = `${e.inst}:${e.midi}`;
-    if (!seen.has(key)) { seen.add(key); req.push({ inst: e.inst, midi: e.midi }); }
-  }
-  return req;
-}
+const sampleRequests = requestsFor;
 
 const timeout = (ms) => new Promise((r) => setTimeout(() => r('timeout'), ms));
 
@@ -128,7 +120,7 @@ export class ScoreStream {
         // Usa las grabaciones si ya llegaron (o si queda tiempo para esperarlas un poco)
         const lead = this.t0 + a - this.ctx.currentTime;
         const evs = eventsIn(this.events, ...this.plan[i]);
-        let ok = evs.every((e) => e.k !== 'n' || !SAMPLE_MAP[e.inst] || bank.has(e.inst, e.midi));
+        let ok = bank.ready(sampleRequests(evs));
         if (!ok && lead > 1.5) {
           ok = (await Promise.race([bank.prepare(sampleRequests(evs)).then(() => true, () => false), timeout((lead - 1.2) * 1000)])) === true;
         }

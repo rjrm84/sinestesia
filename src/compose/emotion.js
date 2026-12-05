@@ -34,6 +34,7 @@ export const EMOTIONS = {
     progs: [[[0, ''], [7, ''], [9, 'm'], [5, '']], [[0, ''], [5, ''], [7, ''], [0, '']]],
     rhythms: [[0.5, 0.5, 1, 0.5, 0.5, 1], [1, 0.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0.5, 2]],
     lead: 'flute', lead2: 'violin', pad: 'strings', bass: 'pizzicato', texture: 'arpUp', texInst: 'harp',
+    dbl: ['clarinet', -12, 0.5], // maderas: el clarinete dobla a la flauta una octava abajo
     perc: 'light', ending: 'cadence',
     why: 'Terceras mayores y quintas que suben: el oído las siente como luz y apertura. La progresión I–V–vi–IV avanza sin dudas, luego I–IV–V–I cierra con una cadencia perfecta y las corcheas empujan hacia delante.',
     paint: { style: 'impresionista', palette: ['#ffd36e', '#ffb347', '#7cc36a', '#3a7d44', '#fff4c2'], elements: ['sol', 'campo', 'flores', 'nubes'], turbulence: 0.45, horizon: 0.55 },
@@ -44,6 +45,7 @@ export const EMOTIONS = {
     progs: [[[0, 'm'], [10, ''], [8, ''], [7, '']], [[0, 'm'], [8, ''], [3, ''], [10, '']], [[0, 'm'], [5, 'm'], [7, 'm'], [0, 'm']]],
     rhythms: [[2, 1, 1], [1.5, 0.5, 2], [3, 1], [1, 1, 2]],
     lead: 'cello', lead2: 'violin', pad: 'strings', bass: 'contrabass', texture: 'brokenSlow', texInst: 'piano',
+    texOct: -12, // piano en el registro grave, lento, bajo el chelo
     perc: 'swells', ending: 'fade',
     why: 'La 2ª menor descendente es el "suspiro" del lamento barroco; la 6ª menor oscurece el modo. El bajo baja por grados (i–VII–VI–V), como quien se hunde, y el tempo lento deja respirar el silencio.',
     paint: { style: 'nocturno', palette: ['#1d2b4a', '#3c5a8a', '#2c3e50', '#141b2b', '#c7d7f0'], elements: ['luna', 'agua', 'niebla', 'árboles'], turbulence: 0.2, horizon: 0.62 },
@@ -53,7 +55,7 @@ export const EMOTIONS = {
     sig: [6, -1, 2, -6], contour: 'wander',
     progs: [[[0, 'sus2'], [1, 'maj7'], [6, 'm7b5'], [7, 'sus4']], [[0, 'sus4'], [8, 'aug'], [2, '7'], [7, 'sus4']]],
     rhythms: [[1.5, 1, 1.5], [0.5, 1.5, 2], [1, 0.75, 0.25, 2]],
-    lead: 'celesta', lead2: 'flute', pad: 'synthpad', bass: 'contrabass', texture: 'ostinato', texInst: 'pizzicato',
+    lead: 'clarinet', lead2: 'flute', pad: 'strings', bass: 'contrabass', texture: 'ostinato', texInst: 'pizzicato',
     perc: 'tense', ending: 'suspended',
     why: 'El tritono (la 4ª aumentada, "diabolus in musica") divide la octava justo a la mitad: no pertenece a ningún lado. Los acordes suspendidos no tienen tercera, así que no son ni mayores ni menores, y la frase termina sin volver a casa.',
     paint: { style: 'abstracto', palette: ['#8f8aa8', '#c9c3d8', '#5e6b7a', '#2e3440', '#e7e1f5'], elements: ['niebla', 'nubes', 'agua'], turbulence: 0.6, horizon: 0.5 },
@@ -63,8 +65,8 @@ export const EMOTIONS = {
     sig: [1, 6, -1, -11], contour: 'wander',
     progs: [[[0, 'm'], [1, ''], [0, 'm'], [11, 'dim']], [[0, 'm'], [6, 'dim'], [1, ''], [0, 'm']]],
     rhythms: [[0.5, 0.5, 3], [0.25, 0.25, 0.5, 3], [2, 2]],
-    lead: 'violin', lead2: 'choir', pad: 'strings', bass: 'contrabass', texture: 'heartbeat', texInst: 'cello',
-    perc: 'horror', ending: 'stab',
+    lead: 'violin', lead2: 'choir', pad: 'tremolo', bass: 'contrabass', texture: 'heartbeat', texInst: 'cello',
+    perc: 'horror', // trémolo grave, golpes secos de chelo (col legno) y redobles de timbal ending: 'stab',
     why: 'El modo frigio pone una 2ª menor justo encima de la tónica: un roce constante. El acorde de bII (napolitano) y el disminuido suenan a amenaza, y un pulso grave imita el latido acelerado.',
     paint: { style: 'expresionista', palette: ['#2b0f14', '#5a1f2b', '#1a1a1a', '#0b0b0b', '#c43b3b'], elements: ['montañas', 'nubes', 'figura', 'niebla'], turbulence: 0.85, horizon: 0.66 },
   },
@@ -73,7 +75,8 @@ export const EMOTIONS = {
     sig: [7, 5, -6, 12], contour: 'up',
     progs: [[[0, 'm'], [8, ''], [10, ''], [0, 'm']], [[0, 'm'], [1, ''], [10, ''], [7, '']]],
     rhythms: [[0.5, 0.5, 0.5, 0.5, 1, 1], [0.25, 0.25, 0.5, 1, 2], [1, 1, 0.5, 0.5, 1]],
-    lead: 'brass', lead2: 'strings', pad: 'strings', bass: 'subbass', texture: 'spiccato', texInst: 'strings',
+    lead: 'brass', lead2: 'strings', pad: 'strings', bass: 'contrabass', texture: 'spiccato', texInst: 'strings',
+    dbl: ['trombone', -12, 0.6], // metales en octavas
     perc: 'war', ending: 'stab',
     why: 'El ostinato martilla fundamental y quinta, saltos de quinta y octava en la melodía; el menor armónico añade la 2ª aumentada (Fa–Sol♯), áspera. Taikos, timbales y metales al frente: energía que no se contiene.',
     paint: { style: 'expresionista', palette: ['#3b0d0d', '#b3261e', '#5c1a10', '#160606', '#ff8a3d'], elements: ['montañas', 'nubes', 'olas'], turbulence: 1, horizon: 0.6 },
@@ -83,7 +86,7 @@ export const EMOTIONS = {
     sig: [5, 2, 7, -2], contour: 'arch',
     progs: [[[0, 'maj7'], [2, ''], [0, 'maj7'], [2, '']], [[0, 'maj7'], [9, 'm7'], [5, 'maj7'], [7, 'sus4']]],
     rhythms: [[2, 2], [3, 1], [1, 1, 2]],
-    lead: 'flute', lead2: 'harp', pad: 'synthpad', bass: 'cello', texture: 'arpUp', texInst: 'harp',
+    lead: 'flute', lead2: 'harp', pad: 'strings', bass: 'cello', texture: 'arpUp', texInst: 'harp',
     perc: 'none', ending: 'cadence',
     why: 'Cuartas y quintas son los intervalos más "abiertos" después de la octava. La 4ª aumentada del lidio flota sin tensión y la alternancia I–II no tiene prisa por llegar a ningún sitio.',
     paint: { style: 'acuarela', palette: ['#a8dadc', '#e0f2f1', '#81b29a', '#457b9d', '#fdfcdc'], elements: ['agua', 'sol', 'nubes', 'árboles'], turbulence: 0.15, horizon: 0.55 },
@@ -93,7 +96,7 @@ export const EMOTIONS = {
     sig: [9, -2, -1, 4], contour: 'arch',
     progs: [[[0, 'maj7'], [4, 'm7'], [5, 'maj7'], [5, 'm']], [[0, ''], [9, 'm'], [5, ''], [5, 'm']]],
     rhythms: [[1.5, 0.5, 2], [1, 1, 1, 1], [2, 1, 1]],
-    lead: 'epiano', lead2: 'horn', pad: 'strings', bass: 'cello', texture: 'brokenSlow', texInst: 'piano',
+    lead: 'oboe', lead2: 'horn', pad: 'strings', bass: 'cello', texture: 'brokenSlow', texInst: 'piano',
     perc: 'swells', ending: 'cadence',
     why: 'La 6ª mayor que sube es la de "érase una vez"; el truco es el acorde iv menor prestado (IV → iv): lo dulce que de pronto se vuelve agridulce, como un recuerdo.',
     paint: { style: 'impresionista', palette: ['#e8a87c', '#d4a373', '#a3b18a', '#6b4f3a', '#fefae0'], elements: ['sol', 'campo', 'árboles', 'figura'], turbulence: 0.3, horizon: 0.58 },
@@ -103,7 +106,8 @@ export const EMOTIONS = {
     sig: [12, 7, 4, -5], contour: 'up',
     progs: [[[9, 'm'], [5, ''], [0, ''], [7, '']], [[0, ''], [10, ''], [5, ''], [0, '']]],
     rhythms: [[0.5, 0.5, 1, 1, 1], [1, 1, 2], [0.5, 0.5, 0.5, 0.5, 2]],
-    lead: 'brass', lead2: 'choir', pad: 'strings', bass: 'subbass', texture: 'spiccato', texInst: 'strings',
+    lead: 'brass', lead2: 'choir', pad: 'strings', bass: 'contrabass', texture: 'spiccato', texInst: 'strings',
+    dbl: ['horn', -12, 0.6], // tutti: trompas debajo de la melodía
     perc: 'epic', ending: 'cadence', modulate: true,
     why: 'Saltos de octava y quinta hacia arriba, el bVII "épico" y, en el último tercio, una modulación un tono arriba: el truco de las canciones que ponen la piel de gallina.',
     paint: { style: 'puntillista', palette: ['#ff9ad5', '#ffd23f', '#3bceac', '#540d6e', '#ffffff'], elements: ['sol', 'aurora', 'estrellas', 'ciudad'], turbulence: 0.7, horizon: 0.6 },
@@ -113,7 +117,7 @@ export const EMOTIONS = {
     sig: [6, 9, -1, 5], contour: 'wander',
     progs: [[[0, 'm'], [5, ''], [0, 'm'], [5, '']], [[0, 'm9'], [1, 'maj7'], [0, 'm9'], [8, 'aug']]],
     rhythms: [[1, 1, 2], [0.5, 1.5, 2], [2, 0.5, 1.5]],
-    lead: 'celesta', lead2: 'choir', pad: 'synthpad', bass: 'contrabass', texture: 'ostinato', texInst: 'harp',
+    lead: 'celesta', lead2: 'choir', pad: 'tremolo', bass: 'contrabass', texture: 'ostinato', texInst: 'harp',
     perc: 'swells', ending: 'suspended',
     why: 'El dórico es menor pero con una 6ª mayor que deja entrar una luz extraña; la alternancia i–IV gira sobre sí misma. Celesta y coro lejano: algo que se intuye y no se ve.',
     paint: { style: 'nocturno', palette: ['#0b1340', '#2e3a87', '#16213e', '#05050f', '#b8c0ff'], elements: ['estrellas', 'luna', 'aurora', 'montañas'], turbulence: 0.35, horizon: 0.64 },
@@ -124,6 +128,7 @@ export const EMOTIONS = {
     progs: [[[0, 'maj7'], [9, 'm7'], [2, 'm7'], [7, '7']], [[0, ''], [4, 'm'], [5, ''], [7, 'sus4']]],
     rhythms: [[1.5, 0.5, 2], [2, 1, 1], [1, 1, 2]],
     lead: 'violin', lead2: 'horn', pad: 'strings', bass: 'cello', texture: 'arpUp', texInst: 'harp',
+    dbl: ['cello', -12, 0.45], // el chelo canta la melodía del violín una octava abajo
     perc: 'swells', ending: 'cadence',
     why: 'La 6ª mayor ascendente es el gran salto de los temas de amor; las séptimas mayores (maj7) dan calidez sin dramatismo y el ii–V–I llega a casa con suavidad.',
     paint: { style: 'impresionista', palette: ['#ffafcc', '#ffc8dd', '#cdb4db', '#7b2d4b', '#fff0f3'], elements: ['flores', 'sol', 'agua', 'figura'], turbulence: 0.3, horizon: 0.57 },
@@ -197,7 +202,7 @@ export function describeEmotion(id, tonic, movement) {
     chords2: (e.progs[1] || []).map((c) => chordName(tn, c, flats)),
     intervals: e.sig.map((s) => `${INTERVAL[Math.abs(s)] || `${Math.abs(s)} st`} ${s > 0 ? '↑' : '↓'}`),
     tempo: `${e.tempo[0]}–${e.tempo[1]} BPM`,
-    instruments: [e.lead, e.lead2, e.pad, e.bass, e.texInst].filter((v, i, a) => a.indexOf(v) === i),
+    instruments: [e.lead, e.lead2, e.pad, e.bass, e.texInst, e.dbl?.[0]].filter((v, i, a) => v && a.indexOf(v) === i),
     why: e.why,
   };
 }
@@ -331,7 +336,8 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
 
     // 3) Textura según la emoción o el movimiento
     if (L > 0.26 || ['continuo', 'alberti', 'minimal', 'koto', 'organum', 'polyphony', 'waltz', 'planing'].includes(tex)) {
-      const tones = [...voicing, voicing[0] + 12, voicing[1] + 12];
+      const to = M ? 0 : (e.texOct || 0);
+      const tones = [...voicing, voicing[0] + 12, voicing[1] + 12].map((m) => m + to);
       const inst = role(e, 'texInst');
       const v = 0.28 + L * 0.38;
       switch (tex) {
@@ -457,6 +463,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
             N(leadInst, cand, tt + n * 0.09, d * 0.5, vel);
           } else {
             N(leadInst, cand, tt, d * 0.95, vel, { accent: strong && L > 0.7 });
+            if (e.dbl && !M && L > 0.35) N(e.dbl[0], cand + e.dbl[1], tt, d * 0.95, vel * e.dbl[2]);
           }
           // imitación (renacimiento/barroco): la segunda voz responde una quinta abajo
           if (M?.imitation && L > 0.3) N(lead2, cand - 7, tt + beat, d * 0.9, vel * 0.7);
@@ -476,8 +483,10 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       if (L > 0.7) for (let k = 0; k < sec.beats * 2; k++) H('hat', t + (k * beat) / 2, 0.25);
     }
     if (P === 'war' && L > 0.6) H('timpani', t, 0.7 + L * 0.3, bassNote);
+    if (P === 'war' && L > 0.45) [1, 2.5, 3].forEach((o) => H('timpani', t + o * beat, 0.45 + L * 0.35, bassNote + (o === 2.5 ? 7 : 0))); // timbales staccato
     if (P === 'tense' && L > 0.35 && i % 2 === 1) H('rim', t + beat * (1.5 + Math.floor(R() * 2)), 0.4);
     if (P === 'horror' && L > 0.5 && i % 2 === 0) N('brass', bassNote + 12, t + beat * 2.5, beat * 0.4, 0.8, { accent: true });
+    if (P === 'horror' && L > 0.3 && i % 2 === 1) ROLL('timpani', t, dur * 0.8, 0.08, 0.35 + L * 0.4, bassNote);
     if (P === 'timpani' && L > 0.55) { H('timpani', t, 0.5 + L * 0.4, bassNote); if (L > 0.8) H('timpani', t + beat * 2, 0.6, bassNote + 7); }
     if (P === 'taiko' && L > 0.35) [0, 1.5, 2, 3].forEach((o, k) => H(k === 0 ? 'taiko' : 'tom', t + o * beat, 0.4 + L * 0.45));
     if (P === 'kit' && L > 0.3) {

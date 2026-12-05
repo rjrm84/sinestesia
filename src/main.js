@@ -135,6 +135,8 @@ const INST_ES = {
   piano: 'piano', strings: 'cuerdas', violin: 'violín', cello: 'violonchelo', contrabass: 'contrabajo', pizzicato: 'pizzicato',
   brass: 'metales', horn: 'trompa', choir: 'coro', flute: 'flauta', harp: 'arpa', harpsichord: 'clave', celesta: 'celesta',
   organ: 'órgano', synthpad: 'pad', synthlead: 'sinte', subbass: 'subgrave', guitar: 'guitarra', epiano: 'piano eléctrico',
+  oboe: 'oboe', clarinet: 'clarinete', bassoon: 'fagot', trumpet: 'trompeta', trombone: 'trombón', tuba: 'tuba', viola: 'viola',
+  tremolo: 'cuerdas en trémolo', piccolo: 'flautín', glockenspiel: 'glockenspiel', marimba: 'marimba', timpaniM: 'timbales',
 };
 const emo = { id: 'tristeza', gen: 0, painter: null, stream: null, raf: 0, idle: 0, rec: null, busy: false, out: null, dest: null, live: null, score: null, share10: false, t0: 0 };
 const eCanvas = $('emo-canvas');

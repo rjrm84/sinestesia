@@ -3,6 +3,8 @@
 // resonancias) se comparten por instrumento para ahorrar nodos; cada nota sólo crea su fuente,
 // su filtro de brillo y su envolvente.
 
+import { hallFor } from './hall.js';
+
 export const INSTRUMENTS = [
   'piano', 'strings', 'violin', 'cello', 'contrabass', 'pizzicato',
   'brass', 'horn', 'choir', 'flute', 'harp', 'harpsichord', 'celesta', 'organ',
@@ -121,14 +123,15 @@ export class Orchestra {
     this.waves = new Map();
     this._lead = null;
 
-    // Salida: compresor de bus -> limitador -> kill (para stopAll) -> out
+    // Salida: compresor de "pegamento" (2:1, ataque lento: une la orquesta sin aplastarla)
+    // -> limitador de picos -> kill (para stopAll) -> out
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3;
-    comp.attack.value = 0.015; comp.release.value = 0.25;
-    const makeup = this._gain(1.35);
+    comp.threshold.value = -18; comp.knee.value = 8; comp.ratio.value = 2;
+    comp.attack.value = 0.03; comp.release.value = 0.3;
+    const makeup = this._gain(1.3);
     const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -2.5; lim.knee.value = 0; lim.ratio.value = 20;
-    lim.attack.value = 0.002; lim.release.value = 0.1;
+    lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20;
+    lim.attack.value = 0.001; lim.release.value = 0.08;
     this.kill = this._gain(1);
     this.out = this._gain(0.9);
     comp.connect(makeup); makeup.connect(lim); lim.connect(this.kill);
@@ -141,15 +144,21 @@ export class Orchestra {
       this.stream = null;
     }
 
-    // Reverb: pre-delay -> convolución -> EQ oscura -> wet
+    // Reverb: pre-delay -> convolución -> EQ -> wet. Con la sala real (Usina del Arte, OpenAIR) si ya
+    // se descargó; si no, el impulso sintético de siempre.
     this.revIn = this._gain(1);
+    const real = hallFor(ctx.sampleRate);
+    this.realHall = !!real;
     const pre = ctx.createDelay(0.2);
-    pre.delayTime.value = 0.024;
+    pre.delayTime.value = real ? 0.014 : 0.024;
     const conv = ctx.createConvolver();
-    conv.buffer = makeImpulse(ctx, Math.max(0.3, roomSeconds));
-    const hp = this._filter('highpass', 150, 0.6);
-    const lp = this._filter('lowpass', this._cap(5200), 0.5);
-    this.wet = this._gain(reverb * 1.3);
+    if (real) conv.normalize = false;
+    conv.buffer = real || makeImpulse(ctx, Math.max(0.3, roomSeconds));
+    const hp = this._filter('highpass', real ? 110 : 150, 0.6);
+    const lp = this._filter('lowpass', this._cap(real ? 11000 : 5200), 0.5);
+    // El IR real se exporta con energía unitaria x0,5 (scripts/build-samples.py) y el convolver va sin normalize;
+    // 0,55 es un ajuste a oído para que la cantidad de sala se parezca a la reverb sintética normalizada
+    this.wet = this._gain(reverb * 1.3 * (real ? 0.55 : 1));
     this.revIn.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(lp);
     lp.connect(this.wet); this.wet.connect(comp);
 

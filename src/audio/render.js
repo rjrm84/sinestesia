@@ -1,7 +1,7 @@
 // Renderizado sin tiempo real: partitura → AudioBuffer (orquesta con instrumentos grabados) → WAV.
 // Renderizar primero y reproducir después evita cortes aunque la pieza tenga miles de notas.
 
-import { SampleBank, SampledOrchestra, SAMPLE_MAP } from './sampler.js';
+import { SampleBank, SampledOrchestra, requestsFor } from './sampler.js';
 import { Orchestra } from './orchestra.js';
 import { schedule } from '../compose/emotion.js';
 
@@ -19,13 +19,7 @@ export async function renderScore(score, { sampleRate = RENDER_RATE, onProgress,
     : e));
   let useSamples = sampled;
   if (useSamples) {
-    const requests = [];
-    const seen = new Set();
-    for (const e of events) {
-      if (e.k !== 'n' || !SAMPLE_MAP[e.inst]) continue;
-      const key = `${e.inst}:${e.midi}`;
-      if (!seen.has(key)) { seen.add(key); requests.push({ inst: e.inst, midi: e.midi }); }
-    }
+    const requests = requestsFor(events);
     try { await bank.prepare(requests, onProgress); } catch { useSamples = false; }
   }
   const seconds = Math.min(150, score.duration + 1.5);
