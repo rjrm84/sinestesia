@@ -39,5 +39,12 @@ cada nota midiéndola y exporta MP3 mono (piano y sala en estéreo).
 - Licencia: **CC BY 3.0** <https://creativecommons.org/licenses/by/3.0/>
 - Se usa para los timbres que el paquete propio no cubre: coro y voces, celesta, clave, órgano, pads y
   leads sintéticos, bajo sintético, piano eléctrico, guitarra y laúd, koto, sitar, shakuhachi, flauta de
-  pan, flauta dulce, acordeón, gaita, dulcémele, vibráfono, caja de música y campanas. También es el
-  respaldo de cualquier instrumento propio si su descarga falla.
+  pan, flauta dulce, acordeón, gaita, dulcémele, vibráfono, caja de música, campanas y el **saxo alto**
+  (`alto_sax`) del jazz. También es el respaldo de cualquier instrumento propio si su descarga falla.
+
+## Jazz, rock y electrónica: síntesis propia
+
+- Los sintes (supersaw, pad con sidechain, pluck con eco, bajo ácido, subgrave 808, piano eléctrico tipo
+  Rhodes), la guitarra con distorsión, el bajo eléctrico y las baterías (bombo/caja/clap/hats
+  electrónicos, ride, escobillas, kit de rock y tamboril) se generan en el navegador con Web Audio
+  (`src/audio/modern.js`). No hay muestras descargadas para esos timbres.

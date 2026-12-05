@@ -62,6 +62,7 @@ export const SAMPLE_MAP = {
   dulcimer: 'dulcimer',
   accordion: 'accordion',
   bagpipe: 'bagpipe',
+  sax: 'alto_sax',
   timpaniM: 'timpani',
 };
 
@@ -70,7 +71,7 @@ export const SUSTAINED = new Set([
   'strings', 'strings2', 'tremolo', 'violin', 'viola', 'cello', 'contrabass',
   'choir', 'voices', 'organ', 'synthpad', 'synthlead', 'accordion', 'bagpipe',
   'brass', 'horn', 'trumpet', 'trombone', 'tuba',
-  'flute', 'piccolo', 'oboe', 'clarinet', 'bassoon', 'recorder', 'panflute', 'shakuhachi',
+  'flute', 'piccolo', 'oboe', 'clarinet', 'bassoon', 'recorder', 'panflute', 'shakuhachi', 'sax',
 ]);
 
 // Teclados con apagador: suenan mientras dura la nota y luego se apagan
@@ -84,7 +85,7 @@ const FAM = {
   brass: 'brass', horn: 'brass', trumpet: 'brass', trombone: 'brass', tuba: 'brass',
   choir: 'voices', voices: 'voices',
   flute: 'winds', piccolo: 'winds', oboe: 'winds', clarinet: 'winds', bassoon: 'winds',
-  recorder: 'winds', panflute: 'winds', shakuhachi: 'winds', accordion: 'winds', bagpipe: 'winds',
+  recorder: 'winds', panflute: 'winds', shakuhachi: 'winds', accordion: 'winds', bagpipe: 'winds', sax: 'winds',
   piano: 'keys', epiano: 'keys', harpsichord: 'keys', celesta: 'keys', organ: 'keys', harp: 'keys',
   guitar: 'keys', lute: 'keys', koto: 'keys', sitar: 'keys', dulcimer: 'keys',
   vibraphone: 'keys', marimba: 'keys', glockenspiel: 'keys', musicbox: 'keys', bells: 'keys',
@@ -101,7 +102,7 @@ const SLV = {
   brass: 0.2, horn: 0.22, trumpet: 0.21, trombone: 0.22, tuba: 0.26,
   choir: 0.19, voices: 0.19,
   flute: 0.24, piccolo: 0.17, oboe: 0.22, clarinet: 0.22, bassoon: 0.24, recorder: 0.22,
-  panflute: 0.22, shakuhachi: 0.24, accordion: 0.17, bagpipe: 0.14,
+  panflute: 0.22, shakuhachi: 0.24, accordion: 0.17, bagpipe: 0.14, sax: 0.2,
   synthpad: 0.13, synthlead: 0.13, subbass: 0.32, timpaniM: 0.5,
 };
 
@@ -110,7 +111,7 @@ const PAN = {
   violin: -0.45, viola: 0.12, cello: 0.4, contrabass: 0.55, pizzicato: -0.25,
   brass: 0.2, horn: 0.3, trumpet: 0.15, trombone: 0.3, tuba: 0.4,
   flute: -0.12, piccolo: -0.18, oboe: 0.08, clarinet: -0.06, bassoon: 0.12,
-  recorder: -0.1, panflute: -0.15, shakuhachi: 0.1, accordion: 0.1, bagpipe: -0.1,
+  recorder: -0.1, panflute: -0.15, shakuhachi: 0.1, accordion: 0.1, bagpipe: -0.1, sax: 0.15,
   harp: -0.55, harpsichord: -0.1, celesta: 0.35, organ: 0, synthpad: 0, synthlead: 0.08,
   subbass: 0, guitar: -0.3, lute: -0.3, koto: -0.2, sitar: 0.2, dulcimer: -0.15, epiano: 0.12,
   vibraphone: 0.25, marimba: 0.2, glockenspiel: 0.3, musicbox: 0.1, bells: 0.3, timpaniM: 0.25,
@@ -123,7 +124,7 @@ const SYNTH_FALLBACK = {
   shakuhachi: 'flute', koto: 'harp', sitar: 'guitar', lute: 'guitar', vibraphone: 'celesta',
   marimba: 'celesta', glockenspiel: 'celesta', musicbox: 'celesta', bells: 'celesta',
   voices: 'choir', tremolo: 'strings', strings2: 'strings', dulcimer: 'harp',
-  accordion: 'organ', bagpipe: 'organ',
+  accordion: 'organ', bagpipe: 'organ', sax: 'horn',
 };
 
 const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];

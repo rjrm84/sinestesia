@@ -3,7 +3,7 @@
 // La misma partitura sirve para: el modo Emoción, la biblioteca y el recorrido de cuadros.
 
 import { parseChord } from './synth.js';
-import { MOVEMENTS, EXTRA_MODES } from './movements.js';
+import { MOVEMENTS, EXTRA_MODES, feelFor } from './movements.js';
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -183,15 +183,20 @@ export function describeEmotion(id, tonic, movement) {
     const minor = isMinorMode(e.mode);
     const mode = M.mode[minor ? 'minor' : 'major'];
     const [pa, pb] = progressionsFor(id, movement);
-    const roles = Object.values(M.roles).filter((v, i, a) => a.indexOf(v) === i);
+    const feel = feelFor(movement, id);
+    const roles = [...Object.values(M.roles), feel?.keys].filter((v, i, a) => v && v !== 'none' && a.indexOf(v) === i);
+    const tp = sectionTempo(id, M, movement, 0.8);
+    const lo = sectionTempo(id, M, movement, 0), hi = sectionTempo(id, M, movement, 1);
+    const tempoTxt = feel?.bpm ? `${tp} BPM` : M.bpmRange ? (lo === hi ? `${lo} BPM` : `${lo}–${hi} BPM`)
+      : `${Math.round(e.tempo[0] * M.tempo)}–${Math.round(e.tempo[1] * M.tempo)} BPM`;
     return {
       label: e.label, emoji: e.emoji, color: e.color, movement: M.label, era: M.era,
       key: `${esNote(noteName(tn, flats))} ${MODES[mode].name}`,
       scale: MODES[mode].steps.map((st) => esNote(noteName(tn + st, flats))),
       chords: pa.map((c) => chordName(tn, c, flats)), chords2: pb.map((c) => chordName(tn, c, flats)),
       intervals: e.sig.map((st) => `${INTERVAL[Math.abs(st)] || `${Math.abs(st)} st`} ${st > 0 ? '↑' : '↓'}`),
-      tempo: `${Math.round(e.tempo[0] * M.tempo)}–${Math.round(e.tempo[1] * M.tempo)} BPM`,
-      instruments: roles, why: `${M.why} ${e.why}`,
+      tempo: feel?.label ? `${tempoTxt} · ${feel.label}` : tempoTxt,
+      feel: feel?.label, instruments: roles, why: `${M.why} ${e.why}`,
     };
   }
   return {
@@ -230,11 +235,21 @@ export function progressionsFor(id, movement) {
   return [p, [...p.slice(h), ...p.slice(0, h)]];
 }
 
+/** Tempo de una emoción en una época: la emoción manda; la época escala, acota o fija su pulso. */
+function sectionTempo(id, M, movement, intensity) {
+  const e = EMOTIONS[id];
+  let tempo = Math.round((e.tempo[0] + (e.tempo[1] - e.tempo[0]) * intensity) * (M ? M.tempo : 1));
+  const feel = M ? feelFor(movement, id) : null;
+  if (feel?.bpm) tempo = Math.round(feel.bpm + (intensity - 0.8) * 10); // pulso de pista de baile
+  else if (M?.bpmRange) tempo = Math.max(M.bpmRange[0], Math.min(M.bpmRange[1], tempo));
+  return tempo;
+}
+
 /** Secciones de una pieza de emoción: un acorde por compás, con nivel dramático. */
 export function emotionSections(id, { intensity = 0.8, seconds = 48, seed = 1, movement } = {}) {
   const e = EMOTIONS[id];
   const M = MOVEMENTS[movement];
-  const tempo = Math.round((e.tempo[0] + (e.tempo[1] - e.tempo[0]) * intensity) * (M ? M.tempo : 1));
+  const tempo = sectionTempo(id, M, movement, intensity);
   const meter = M?.meter || 4;
   const bar = (60 / tempo) * meter;
   // Exposición con la progresión principal y desarrollo con la segunda (las que la tarjeta explica)
@@ -271,11 +286,18 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
   const ev = [];
   const N = (inst, midi, t, dur, vel, extra = {}) => {
     if (!Number.isFinite(midi) || !Number.isFinite(t) || !(dur > 0)) return;
-    ev.push({ k: 'n', inst, midi: Math.round(midi), t, dur, vel: Math.max(0.05, Math.min(1, vel)), ...extra });
+    ev.push({ k: 'n', inst, midi: Math.round(midi), t, dur, vel: Math.max(0.05, Math.min(1, vel)), ...(M?.electro ? { pump: beat0 } : null), ...extra });
   };
   const H = (kind, t, vel = 0.8, midi) => ev.push({ k: 'h', kind, t, vel, midi });
   const ROLL = (kind, t, dur, from, to, midi) => ev.push({ k: 'r', kind, t, dur, from, to, midi });
   const role = (e, key) => (M && M.roles[key]) || e[key];
+  const band = !!M?.band; // jazz, rock y electrónica: sección rítmica en vez de orquesta
+  // Swing: la segunda corchea de cada tiempo llega tarde (relación ~2:1)
+  const swingAt = (x, from, bt, ratio = M?.swing) => {
+    if (!ratio) return x;
+    const pos = (x - from) / bt, fr = pos - Math.floor(pos);
+    return Math.abs(fr - 0.5) < 0.02 ? x + (ratio - 0.5) * bt : x;
+  };
 
   let climax = 0;
   sections.forEach((s, i) => { if (s.level > sections[climax].level) climax = i; });
@@ -299,6 +321,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     const beat = beat0 * stretch;
     const dur = sec.beats * beat;
     timeline.push({ t, dur, name, level: L, emotion: eid, movement });
+    const feel = M ? feelFor(movement, eid) : null;
 
     // 1) Armonía: voces cerradas con conducción suave; quintas abiertas en medieval/gótico; cluster en expresionismo
     let ivs = M?.open ? [0, 7, 12] : intervals.slice(0, 4);
@@ -311,8 +334,8 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     prevVoicing = voicing;
     const pad = role(e, 'pad');
     const tex = M?.texture || e.texture;
-    if (tex !== 'planing' && tex !== 'waltz') voicing.forEach((m) => N(pad, m, t, dur * 1.02, 0.25 + L * 0.45));
-    if (L > 0.55 && pad !== 'strings' && !M?.open) voicing.forEach((m) => N('strings', m + 12, t, dur, 0.12 + (L - 0.55) * 0.55));
+    if (pad !== 'none' && tex !== 'planing' && tex !== 'waltz') voicing.forEach((m) => N(pad, m, t, dur * 1.02, 0.25 + L * 0.45));
+    if (L > 0.55 && pad !== 'strings' && !M?.open && !band) voicing.forEach((m) => N('strings', m + 12, t, dur, 0.12 + (L - 0.55) * 0.55));
 
     // 2) Bajo
     const bassNote = 36 + root;
@@ -328,14 +351,44 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         if (k % 3 === 0) N(bassInst, bassNote, t + k * beat, beat * 0.9, 0.45 + L * 0.3);
         else voicing.forEach((m) => N(pad, m, t + k * beat, beat * 0.6, 0.2 + L * 0.3));
       }
+    } else if (tex === 'comping') {
+      // contrabajo caminando: fundamental, notas del acorde y aproximación cromática al acorde siguiente
+      const nx = sections[i + 1];
+      const nRoot = nx ? parseChord(nx.chordName || chordName(tn + (nx.shift || 0), nx.chord, flats)).root : root;
+      let target = 36 + nRoot;
+      while (target - bassNote > 6) target -= 12;
+      while (bassNote - target > 6) target += 12;
+      const two = feel?.brush && L < 0.35; // balada: "en dos" (blancas) antes de caminar
+      const line = [bassNote, bassNote + (intervals[1] ?? 4), bassNote + (intervals[2] ?? 7), target + (R() < 0.6 ? -1 : 1)];
+      for (let k = 0; k < sec.beats; k += two ? 2 : 1) N(bassInst, line[Math.min(k, 3)], t + k * beat, beat * (two ? 1.9 : 0.92), 0.5 + L * 0.35, { accent: k === 0 });
+    } else if (tex === 'rock') {
+      const kind = feel?.kind;
+      if (kind === 'ballad') { N(bassInst, bassNote, t, beat * 2.4, 0.5 + L * 0.3); N(bassInst, bassNote + (L > 0.5 ? 7 : 0), t + beat * 2.5, beat * 1.4, 0.45 + L * 0.3); }
+      else if (kind === 'half') { N(bassInst, bassNote, t, dur * 0.98, 0.55 + L * 0.35); }
+      else for (let k = 0; k < sec.beats * 2; k++) N(bassInst, bassNote + (kind === 'pop' && k === 7 ? 12 : 0), t + (k * beat) / 2, beat * 0.42, 0.5 + L * 0.35, { accent: k % 2 === 0 });
+    } else if (tex === 'edm') {
+      // bajo según el patrón de 16 semicorcheas del pulso (808 largo o bajo analógico corto)
+      const pat = feel?.bass || 'x...............';
+      const st = beat / 4;
+      const low = feel?.bass808 ? (bassNote >= 41 ? bassNote - 12 : bassNote) : bassNote;
+      if (L > 0.2 || i > 0) {
+        for (let k = 0; k < sec.beats * 4; k++) {
+          const c = pat[k % 16];
+          if (c === '.' || !c) continue;
+          let len = st * 0.8;
+          if (feel?.bass808) { let n = 1; while (k + n < sec.beats * 4 && pat[(k + n) % 16] === '.') n++; len = st * n * 0.95; }
+          const iv = c === 'o' ? 12 : c === '5' ? 7 : 0;
+          N(feel?.bass808 ? 'sub808' : bassInst, low + iv, swingAt(t + k * st, t, st * 2, feel?.swing), len, 0.5 + L * 0.4, { accent: !!feel?.acid && k % 4 === 2 });
+        }
+      }
     } else if (i > 0 || L > 0.2) {
       if (bassInst === 'pizzicato') for (let k = 0; k < sec.beats; k++) N('pizzicato', bassNote + (k % 2 ? 7 : 0), t + k * beat, beat * 0.5, 0.45 + L * 0.4);
       else N(bassInst, bassNote, t, dur, 0.35 + L * 0.45);
     }
-    if (L > 0.75 && bassInst !== 'contrabass' && !['organum', 'continuo'].includes(tex)) N('contrabass', bassNote - 12, t, dur, 0.5 + L * 0.3);
+    if (L > 0.75 && !band && bassInst !== 'contrabass' && !['organum', 'continuo'].includes(tex)) N('contrabass', bassNote - 12, t, dur, 0.5 + L * 0.3);
 
     // 3) Textura según la emoción o el movimiento
-    if (L > 0.26 || ['continuo', 'alberti', 'minimal', 'koto', 'organum', 'polyphony', 'waltz', 'planing'].includes(tex)) {
+    if (L > 0.26 || ['continuo', 'alberti', 'minimal', 'koto', 'organum', 'polyphony', 'waltz', 'planing', 'comping', 'rock'].includes(tex) || (tex === 'edm' && L > 0.2)) {
       const to = M ? 0 : (e.texOct || 0);
       const tones = [...voicing, voicing[0] + 12, voicing[1] + 12].map((m) => m + to);
       const inst = role(e, 'texInst');
@@ -385,6 +438,40 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         case 'pop': // piano eléctrico a contratiempo
           [0.5, 1.5, 2.5, 3.5].forEach((o) => voicing.forEach((m) => N(inst, m + 12, t + o * beat, beat * 0.35, v)));
           break;
+        case 'comping': { // piano de jazz: voicings sin fundamental (3ª, 7ª, 9ª) a contratiempo, tipo "Charleston"
+          const rootless = intervals.slice(1).concat(intervals.length < 5 ? [14] : []).slice(0, 4)
+            .map((iv) => { let m = 48 + root + iv; while (m < 55) m += 12; while (m > 70) m -= 12; return m; }).sort((a, b) => a - b);
+          const hits = feel?.brush && L < 0.45 ? [[0, sec.beats * 0.9]] : (i % 2 ? [[0.5, 0.4], [2.5, 0.6]] : [[0, 0.5], [1.5, 1.2]]);
+          hits.forEach(([o, d]) => rootless.forEach((m, j) => N(inst, m, swingAt(t + o * beat, t, beat) + j * 0.008, beat * d, v * 0.85)));
+          break;
+        }
+        case 'rock': { // guitarra: power chords apagados en corcheas, acordes abiertos en el estribillo, arpegio limpio en la balada
+          const pr = 40 + ((root - 4 + 12) % 12);
+          const power = [pr, pr + 7, pr + 12];
+          if (feel?.kind === 'ballad') {
+            const arp = [...voicing, voicing[1] + 12, voicing[2] ? voicing[2] + 12 : voicing[0] + 24];
+            for (let k = 0; k < sec.beats * 2; k++) N('eguitar', arp[[0, 1, 2, 3, 4, 3, 2, 1][k % 8]], t + (k * beat) / 2, beat * 1.4, v * 0.9);
+            if (L > 0.6) power.forEach((m) => N(inst, m, t, dur * 0.95, v * 0.8));
+          } else if (feel?.kind === 'half') {
+            power.forEach((m) => N(inst, m, t, beat * 1.9, v + 0.1, { accent: true }));
+            power.forEach((m) => N(inst, m + (R() < 0.5 ? 1 : 0), t + beat * 2.5, beat * 1.4, v));
+          } else if (L > 0.7) {
+            [[0, 1.4], [1.5, 1.4], [3, 0.9]].forEach(([o, d]) => power.forEach((m) => N(inst, m, t + o * beat, beat * d, v + 0.08, { accent: o === 0 })));
+          } else {
+            for (let k = 0; k < sec.beats * 2; k++) power.slice(0, 2).forEach((m) => N(inst, m, t + (k * beat) / 2, beat * 0.22, v, { accent: k % 2 === 0 }));
+          }
+          break;
+        }
+        case 'edm': { // arpegio de pluck en la subdivisión del pulso, o acordes de piano eléctrico; supersaw en el drop
+          if (feel?.keys) [[0, 1.4], [1.5, 0.9], [2.5, 1.4]].forEach(([o, d]) => voicing.forEach((m) => N(feel.keys, m + 12, swingAt(t + o * beat, t, beat, feel.swing), beat * d, v * 0.85)));
+          if (feel?.arp) {
+            const per = feel.arp === 12 ? 3 : feel.arp / 4; // notas por tiempo (12 = tresillos de corchea)
+            const seq = [0, 1, 2, 3, 2, 4, 1, 3];
+            for (let k = 0; k < sec.beats * per; k++) N(inst, tones[seq[k % seq.length] % tones.length] + 12, t + (k * beat) / per, (beat / per) * 0.8, v * (k % per === 0 ? 0.9 : 0.7));
+          }
+          if (L > 0.72 && !feel?.soft) voicing.forEach((m) => N('supersaw', m + 12, t, dur * 0.98, 0.35 + L * 0.35));
+          break;
+        }
         case 'minimal': { // patrón repetido de 8 corcheas con fase que se desplaza (Reich)
           const pat = [0, 2, 1, 3, 2, 0, 3, 1];
           for (let k = 0; k < sec.beats * 2; k++) N(inst, tones[pat[(k + i) % 8] % tones.length] + 12, t + (k * beat) / 2, beat * 0.45, v);
@@ -421,13 +508,23 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         [0, 1, 3, 2].forEach((d, k) => N('shakuhachi', at(mid + d), t + k * (dur / 4), (dur / 4) * 1.1, 0.6));
       } else if (intro === 'drumfill' && i === 1) {
         [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75].forEach((o, k) => H(k < 6 ? 'tom' : 'snare', t + o * beat, 0.6 + k * 0.03));
+      } else if (intro === 'pickup' && i === 0) { // jazz: el piano abre con un acorde arpegiado y el bajo
+        voicing.forEach((m, k) => N('piano', m + 12, t + k * 0.05, beat * 2, 0.4));
+      } else if (intro === 'countin') { // rock: cuenta en el hi-hat y redoble de toms antes de entrar
+        if (i === 0) for (let k = 0; k < sec.beats; k++) H('rhat', t + k * beat, 0.5);
+        else [0, 0.25, 0.5, 0.75].forEach((o, k) => H(k < 2 ? 'rsnare' : 'tom', t + (sec.beats - 1 + o) * beat, 0.5 + k * 0.1));
+      } else if (intro === 'filter') { // electrónica: arpegio filtrado y subida de ruido hacia la entrada
+        for (let k = 0; k < sec.beats * 2; k++) N('synthpluck', voicing[[0, 1, 2, 1][k % 4]] + 12, t + (k * beat) / 2, beat * 0.4, 0.32);
+        if (i === 1) H('riser2', t + dur, 0.5, Math.round(Math.min(dur, 3) * 10));
       } else if (intro === 'pulse') { // pulso de marimba en corcheas desde el principio
         for (let k = 0; k < sec.beats * 2; k++) N('marimba', voicing[k % 2 ? 1 : 0] + 12, t + (k * beat) / 2, beat * 0.4, 0.5);
       }
     }
 
     // 4) Melodía: motivo con los intervalos firma; notas del acorde en tiempos fuertes
-    if (i >= 2 && i < sections.length - 1) {
+    // (con una época elegida y piezas muy cortas, la melodía entra antes para que la época se escuche)
+    const shortEra = M && sections.length <= 4;
+    if (i >= (shortEra ? 1 : 2) && (i < sections.length - 1 || (shortEra && sections.length <= 3))) {
       const scale = scaleMidis(tn + shift, melMode, 62, 86);
       const chordPcs = intervals.map((iv) => (root + iv) % 12);
       const pool = M?.rhythms || e.rhythms;
@@ -435,7 +532,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       const rsum = rhythm.reduce((a, b) => a + b, 0);
       if (Math.abs(rsum - sec.beats) > 0.01) rhythm = rhythm.map((d) => (d * sec.beats) / rsum);
       const lead2 = role(e, 'lead2');
-      const leadInst = L > 0.7 && lead2 !== 'choir' && !M ? lead2 : role(e, 'lead');
+      const leadInst = L > 0.7 && lead2 !== 'choir' && (!M || M.lead2High) ? lead2 : role(e, 'lead');
       let tt = t;
       rhythm.forEach((d0, k) => {
         const d = d0 * stretch;
@@ -454,7 +551,16 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         if (cand > 84) cand -= 12;
         if (cand < 62) cand += 12;
         const vel = 0.45 + L * 0.5;
-        if (!(d0 < 1 && R() < 0.15)) {
+        const ts = swingAt(tt, t, beat);
+        const hocket = M?.hocket && L > 0.6 && k % 2 === 1; // hoquetus medieval: la melodía salta de voz
+        const li = hocket ? lead2 : leadInst;
+        const nt = li === 'sax' && cand > 79 ? cand - 12 : cand; // registro real del saxo
+        const rest = d0 < 1 && R() < 0.15; // a veces una corchea es silencio (respiración)
+        if (!rest && (M?.swing || M?.parallel || M?.hocket || M?.ornament === 'scoop')) {
+          if (M?.ornament === 'scoop' && strong && R() < 0.55) N(li, nt - 1, Math.max(0, ts - 0.07), 0.08, vel * 0.7); // nota de blues: entra desde medio tono abajo
+          N(li, nt, ts, d * (M?.swing && d0 < 1 ? 0.8 : 0.95), vel, { accent: strong && L > 0.7 });
+          if (M?.parallel && L <= 0.6) N(lead2, nt + M.parallel, ts, d * 0.95, vel * 0.7); // organum a la cuarta
+        } else if (!rest) {
           if (M?.ornament === 'trill' && d0 >= 1.5) {
             // trino barroco: alterna con la nota superior de la escala y se resuelve
             const up = scale.find((m) => m > cand) ?? cand + 2;
@@ -493,18 +599,70 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       for (let k = 0; k < sec.beats; k++) H(k % 2 ? 'snare' : 'kick', t + k * beat, 0.5 + L * 0.4);
       for (let k = 0; k < sec.beats * 2; k++) H('hat', t + (k * beat) / 2, 0.25 + L * 0.15);
     }
+    if (P === 'swing' && L > 0.12) {
+      const sw = (x) => swingAt(x, t, beat);
+      if (feel?.brush) { // escobillas: barrido continuo y golpe en 2 y 4
+        for (let k = 0; k < sec.beats; k += 2) H('swish', t + k * beat, 0.35 + L * 0.35, Math.round(beat * 1.9 * 10));
+        for (let k = 1; k < sec.beats; k += 2) H('brush', t + k * beat, 0.4 + L * 0.35);
+        if (L > 0.55) for (let k = 0; k < sec.beats; k++) H('ride', t + k * beat, 0.25 + L * 0.2);
+      } else { // ride "ding, ding-a-ding" con hi-hat de pie en 2 y 4
+        for (let k = 0; k < sec.beats; k++) {
+          H('ride', t + k * beat, (k % 2 ? 0.55 : 0.42) + L * 0.25);
+          if (k % 2 === 1) { H('ride', sw(t + (k + 0.5) * beat), 0.32 + L * 0.2); H('rhat', t + k * beat, 0.35); }
+          H('rkick', t + k * beat, 0.12 + L * 0.08); // "feathering": bombo casi inaudible
+        }
+        if (L > 0.5) [1.5, 3.5].forEach((o) => { if (R() < (feel?.bombs ? 0.9 : 0.5)) H(feel?.bombs && R() < 0.4 ? 'rkick' : 'rsnare', sw(t + o * beat), 0.25 + L * 0.3); });
+      }
+    }
+    if (P === 'rock' && L > 0.22) {
+      const kind = feel?.kind || 'pop';
+      const kicks = kind === 'ballad' ? [0, 2.5] : kind === 'half' ? [0, 0.75] : kind === 'drive' ? [0, 1.5, 2, 2.5] : [0, 2, 2.5];
+      const snares = kind === 'half' ? [2] : [1, 3];
+      kicks.forEach((o) => H('rkick', t + o * beat, 0.6 + L * 0.35));
+      snares.forEach((o) => H('rsnare', t + o * beat, 0.55 + L * 0.4));
+      const sub = kind === 'ballad' && L < 0.5 ? 1 : 2;
+      for (let k = 0; k < sec.beats * sub; k++) H(kind === 'drive' && L > 0.7 ? 'ride' : 'rhat', t + (k * beat) / sub, (k % sub ? 0.3 : 0.45) + L * 0.15);
+      if (L > 0.8 && i % 2 === 0) H('crash', t, 0.7);
+    }
+    if (P === 'edm' && feel && (L > 0.2 || i > 0)) {
+      const st = beat / 4;
+      const at = (k) => swingAt(t + k * st, t, st * 2, feel.swing);
+      for (let k = 0; k < sec.beats * 4; k++) {
+        const s16 = k % 16;
+        if (L > 0.3 && feel.kick[s16] === 'x') H('ekick', t + k * st, 0.75 + L * 0.25);
+        if (L > 0.35 && feel.snare[s16] === 'x') H(feel.snareKind, at(k), 0.55 + L * 0.4);
+        if (L > 0.2 && feel.hat[s16] === 'x') H('ehat', at(k), (s16 % 4 === 0 ? 0.45 : 0.32) + L * 0.2);
+        if (L > 0.45 && feel.open[s16] === 'x') H('eopen', at(k), 0.4 + L * 0.2);
+      }
+    }
+    if (M?.tabor && ['alegria', 'euforia', 'ira'].includes(eid) && L > 0.3) [0, 1, 1.5, 2, 3].forEach((o, k) => H('tabor', t + o * beat, (k === 0 ? 0.6 : 0.42) + L * 0.3)); // estampida
     if (P === 'kit-light' && L > 0.35) [0, 1.75, 2.5].forEach((o, k) => H(k === 1 ? 'rim' : 'hat', t + o * beat, 0.35 + L * 0.2));
 
     // 6) Preparación y llegada del clímax
     const quiet = M && M.perc === 'none'; // épocas sin percusión: el clímax es de voces y órgano/cuerdas
-    if (i === climax - 1) {
+    if (i === climax - 1 && band) {
+      if (M.electro) { // subida y redoble que se acelera antes del "drop"
+        H('riser2', t + dur, 0.8, Math.round(Math.min(dur, 4) * 10));
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].forEach((k) => { const o = k < 8 ? k * 0.25 : 2 + (k - 8) * 0.25; if (k < 4 && k % 2) return; H('esnare', t + o * (sec.beats / 4) * beat, 0.25 + k * 0.045); });
+      } else if (M.swing) [2, 2 + 2 / 3, 2 + 4 / 3, 3, 3 + 1 / 3, 3 + 2 / 3].forEach((o, k) => H('rsnare', t + o * beat, 0.4 + k * 0.08)); // redoble en tresillos
+      else [3, 3.25, 3.5, 3.75].forEach((o, k) => H(k < 2 ? 'rsnare' : 'tom', t + o * (sec.beats / 4) * beat, 0.6 + k * 0.1));
+    } else if (i === climax - 1) {
       if (!quiet) {
         ROLL('timpani', t, dur, 0.15, 0.95, 36 + ((tn + shift + 7) % 12));
         ROLL('cymbal', t + dur * 0.25, dur * 0.75, 0.05, 0.9);
       }
       if (['incertidumbre', 'miedo', 'misterio'].includes(eid) && !quiet) H('riser', t + dur, 0.7);
     }
-    if (i === climax) {
+    if (i === climax && band) {
+      const gentle = feel?.soft || feel?.brush || feel?.kind === 'ballad';
+      H(gentle ? (M.electro ? 'eopen' : 'ride') : 'crash', t, gentle ? 0.6 : 1);
+      if (M.electro) H('ekick', t, 1);
+      // jazz: "shout" de metales; rock: acordes de quinta; electrónica: supersaw (o el instrumento suave del pulso)
+      const ci = feel?.climax || (feel?.brush ? 'piano' : M.climax);
+      const pr = 40 + ((root - 4 + 12) % 12);
+      const shape = ci === 'drive' ? [pr, pr + 7, pr + 12] : voicing.map((m) => m + (M.electro ? 12 : 0));
+      shape.forEach((m) => N(ci, m, t, M.swing && !feel?.brush ? beat * 0.5 : dur * 0.9, gentle ? 0.6 : 0.9, { accent: !gentle }));
+    } else if (i === climax) {
       if (!quiet) {
         H(['miedo', 'misterio', 'tristeza'].includes(eid) ? 'gong' : 'crash', t, 1);
         H('timpani', t, 1, 36 + ((tn + shift) % 12));
@@ -523,7 +681,27 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
   const { root: er } = parseChord(endName);
   const beat = beat0 * (M?.rubato ? 1.3 : 1);
   const endMode = forcedMode || (M ? M.mode[isMinorMode(endE.mode) ? 'minor' : 'major'] : endE.mode);
-  if (M?.open) {
+  if (band) {
+    const home = tn + (last.shift || 0);
+    const majorEnd = ['jonico', 'lidio', 'mixolidio', 'yo'].includes(endMode);
+    if (M.electro) { // el pad queda solo, respirando, sobre el subgrave
+      (majorEnd ? [0, 4, 7, 14] : [0, 3, 7, 14]).forEach((iv) => N('epad', 60 + home + iv, t, beat * 6, 0.45));
+      N('sub808', 36 + (home % 12), t, beat * 4, 0.6);
+      H('ekick', t, 0.8);
+      t += beat * 6;
+    } else if (M.swing) { // acorde final de jazz con novena, platillo y bajo
+      (majorEnd ? [4, 9, 11, 14] : [3, 7, 10, 14]).forEach((iv, k) => N('piano', 60 + home + iv, t + k * 0.04, beat * 5, 0.45));
+      N(M.roles.bass, 36 + (home % 12), t, beat * 4, 0.6);
+      H('ride', t, 0.6); H('crash', t, 0.45);
+      t += beat * 6;
+    } else { // rock: último golpe de toda la banda que queda sonando
+      const pr = 40 + ((home % 12 - 4 + 12) % 12);
+      [pr, pr + 7, pr + 12].forEach((m) => N('drive', m, t, beat * 4, 0.9, { accent: true }));
+      N(M.roles.bass, 36 + (home % 12), t, beat * 4, 0.7);
+      H('crash', t, 0.9); H('rkick', t, 0.9);
+      t += beat * 5;
+    }
+  } else if (M?.open) {
     // cadencia medieval: quinta y octava vacías, sin tercera
     [0, 7, 12].forEach((iv) => { N(role(endE, 'pad'), 48 + tn + iv, t, beat * 6, 0.5); N('voices', 60 + tn + iv, t, beat * 6, 0.35); });
     N(role(endE, 'bass'), 36 + tn, t, beat * 6, 0.5);
@@ -575,9 +753,11 @@ export function schedule(orch, score, offset = 0, { humanize = 1 } = {}) {
   for (const e of score.events) {
     if (e.k === 'n') {
       // Humanización: ningún músico toca exactamente en la rejilla ni con la misma fuerza
-      const jt = humanize * (R() - 0.5) * 0.024;
-      const jv = humanize * (R() - 0.5) * 0.12;
-      orch.play(e.inst, e.midi, Math.max(0, e.t + offset + jt), e.dur * (1 + humanize * (R() - 0.5) * 0.06), { vel: Math.max(0.05, Math.min(1, e.vel + jv)), accent: e.accent });
+      // (la electrónica va casi en la rejilla: secuenciador)
+      const hu = e.pump ? humanize * 0.2 : humanize;
+      const jt = hu * (R() - 0.5) * 0.024;
+      const jv = hu * (R() - 0.5) * 0.12;
+      orch.play(e.inst, e.midi, Math.max(0, e.t + offset + jt), e.dur * (1 + hu * (R() - 0.5) * 0.06), { vel: Math.max(0.05, Math.min(1, e.vel + jv)), accent: e.accent, pump: e.pump });
     }
     else if (e.k === 'h') orch.hit(e.kind, e.t + offset, { vel: e.vel, midi: e.midi });
     else if (e.k === 'r') orch.roll(e.kind, e.t + offset, e.dur, { from: e.from, to: e.to, midi: e.midi });

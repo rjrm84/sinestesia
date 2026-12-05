@@ -1,6 +1,7 @@
 // Prueba de humo en Chrome real (headless) sobre `vite preview`:
 //   · carga sin errores y el cuadro se pinta solo
 //   · tocar una emoción arranca la música y la pintura
+//   · la línea de épocas (1300 → 2026) cambia la música y los enlaces de reto la recuerdan
 //   · sin conexión: aviso, y la app abre desde el service worker
 //   · muestras que no cargan: sigue sonando con la orquesta liviana
 //   · micrófono denegado, navegador sin grabador de video, error inesperado: mensajes amables, sin romperse
@@ -118,6 +119,28 @@ try {
       await page.waitForTimeout(1200);
       await page.locator('#emo-stop').tap();
       await page.waitForFunction(() => !document.body.classList.contains('playing'), null, { timeout: 15000 });
+    });
+    await step('línea de épocas: Automático + 9 épocas (1300 → 2026); Electrónica suena y pinta', async () => {
+      assert((await page.locator('#emo-eras button.era').count()) === 10, 'deberían ser 10 chips de época');
+      assert(await page.evaluate(() => document.querySelector('#emo-eras [data-era=""]').getAttribute('aria-checked') === 'true'), 'Automático debería arrancar elegido');
+      await page.locator('#emo-eras [data-era="electronica"]').tap();
+      assert(await page.evaluate(() => document.getElementById('emo-movement').value === 'electronica'), 'el chip no cambió la época');
+      assert(/Electrónica/.test(await page.locator('#emo-notes').innerText()), 'la tarjeta no muestra la época');
+      await chip(page, 'Alegría').tap();
+      await page.waitForSelector('body.playing', { timeout: 15000 });
+      await page.waitForTimeout(2000);
+      const s = await canvasStats(page);
+      assert(s.colors >= 8, `lienzo vacío con época: ${JSON.stringify(s)}`);
+      await page.locator('#emo-stop').tap();
+      await page.waitForFunction(() => !document.body.classList.contains('playing'), null, { timeout: 15000 });
+    });
+    await step('un enlace de reto con ?epoca=jazz (y uno viejo con ?epoca=barroco) elige la época', async () => {
+      await page.goto(`${BASE}?modo=emocion&emocion=tristeza&epoca=jazz`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.getElementById('emo-movement').value === 'jazz', null, { timeout: 5000 });
+      assert(await page.evaluate(() => document.querySelector('#emo-eras [data-era="jazz"]').getAttribute('aria-checked') === 'true'), 'chip de jazz sin marcar');
+      await page.goto(`${BASE}?modo=emocion&emocion=tristeza&epoca=barroco`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.getElementById('emo-movement').value === 'barroco', null, { timeout: 5000 });
+      await page.goto(BASE, { waitUntil: 'load' }); // vuelve a la portada sin reto para los pasos siguientes
     });
     await step('sin errores en consola durante todo el recorrido', async () => {
       assert(errors.length === 0, errors.join('\n'));
