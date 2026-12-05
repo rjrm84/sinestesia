@@ -6,11 +6,12 @@
 
 export const MOVEMENTS = {
   medieval: {
-    meter: 4, intro: 'chant', rhythms: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2], [0.5, 0.5, 1, 2]], label: 'Medieval', era: 's. IX–XII', paint: 'medieval', emoji: '📜',
-    roles: { pad: 'voices', lead: 'recorder', lead2: 'voices', bass: 'cello', texInst: 'dulcimer' },
+    meter: 4, intro: 'chant', rhythms: [[1.5, 0.5, 1, 1], [1, 0.5, 0.5, 2], [0.5, 0.5, 0.5, 0.5, 1, 1], [2, 1, 1]], label: 'Medieval', era: 's. XII–XIV', paint: 'medieval', emoji: '📜',
+    roles: { pad: 'voices', lead: 'recorder', lead2: 'viola', bass: 'cello', texInst: 'lute' },
     texture: 'organum', open: true, mode: { major: 'mixolidio', minor: 'dorico' }, tempo: 0.8, perc: 'none',
+    parallel: -5, hocket: true, tabor: true,
     progs: { major: [[0, '5'], [10, '5'], [0, '5'], [7, '5']], minor: [[0, '5'], [10, '5'], [3, '5'], [0, '5']] },
-    why: 'Canto llano y organum: voces en quintas y octavas paralelas, sin terceras, sobre un bordón; modos eclesiásticos y flauta dulce.',
+    why: 'Hacia 1300 (ars nova): voces en cuartas y quintas paralelas sin terceras, sobre un bordón; modos eclesiásticos, flauta dulce, fídula y laúd, ritmos con puntillo y hoquetus (la melodía saltando de un instrumento a otro). En las danzas alegres entra el tamboril.',
   },
   gotico: {
     meter: 4, intro: 'chant', rhythms: [[2, 2], [1, 1, 2], [1, 1, 1, 1]], label: 'Gótico', era: 's. XII–XV', paint: 'gotico', emoji: '⛪',
@@ -127,14 +128,107 @@ export const MOVEMENTS = {
     progs: { major: [[0, 'add9'], [9, 'm7'], [5, 'maj7'], [7, 'sus4']], minor: [[0, 'm9'], [8, 'maj7'], [3, 'add9'], [10, 'sus4']] },
     why: 'Reich y Glass: patrones repetidos de marimba y vibráfono que cambian poco a poco, como un campo de color de Rothko que respira.',
   },
+  jazz: {
+    band: true, swing: 0.64, ornament: 'scoop', lead2High: true, bpmRange: [60, 210],
+    climax: 'brass', meter: 4, intro: 'pickup', rhythms: [[1, 0.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0.5, 2], [1.5, 0.5, 1, 1], [0.5, 1, 0.5, 2]], label: 'Jazz', era: '1920–1960', paint: 'cubismo', emoji: '🎷',
+    roles: { pad: 'none', lead: 'sax', lead2: 'trumpet', bass: 'jbass', texInst: 'piano' },
+    texture: 'comping', mode: { major: 'jonico', minor: 'dorico' }, tempo: 1.12, perc: 'swing',
+    progs: { major: [[2, 'm7'], [7, '9'], [0, 'maj7'], [9, '7']], minor: [[0, 'm9'], [5, 'm7'], [2, 'm7b5'], [7, '7']] },
+    why: 'Swing: corcheas desiguales, acordes de séptima y novena que giran por ii–V–I, contrabajo caminando negra a negra, piano que acompaña a contratiempo y platillo ride (escobillas en las baladas). El saxo canta con notas de blues que se deslizan desde abajo.',
+  },
+  rock: {
+    band: true, lead2High: true, bpmRange: [66, 172],
+    climax: 'drive', meter: 4, intro: 'countin', rhythms: [[1, 1, 1, 0.5, 0.5], [0.5, 0.5, 1, 2], [1.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0.5, 1, 1]], label: 'Rock y pop', era: '1955–2000', paint: 'popart', emoji: '🎸',
+    roles: { pad: 'none', lead: 'eguitar', lead2: 'drive', bass: 'jbass', texInst: 'drive' },
+    texture: 'rock', mode: { major: 'mixolidio', minor: 'pentamenor' }, tempo: 1, perc: 'rock',
+    progs: { major: [[0, ''], [10, ''], [5, ''], [0, '']], minor: [[0, 'm'], [8, ''], [10, ''], [0, 'm']] },
+    why: 'Backbeat: la caja golpea en 2 y 4, acordes de quinta (power chords) con distorsión y apagados con la palma, bajo eléctrico en corcheas y el bVII del rock. Las baladas bajan a guitarra limpia arpegiada.',
+  },
+  electronica: {
+    band: true, electro: true, lead2High: true,
+    climax: 'supersaw', meter: 4, intro: 'filter', rhythms: [[0.5, 0.5, 1, 0.5, 0.5, 1], [0.75, 0.75, 0.5, 1, 1], [1.5, 1.5, 1], [0.5, 1, 0.5, 2]], label: 'Electrónica', era: '1990–2026', paint: 'abstracto', emoji: '🎛️',
+    roles: { pad: 'epad', lead: 'synthpluck', lead2: 'supersaw', bass: 'ebass', texInst: 'synthpluck' },
+    texture: 'edm', mode: { major: 'jonico', minor: 'eolico' }, tempo: 1, perc: 'edm',
+    progs: { major: [[0, 'add9'], [7, ''], [9, 'm7'], [5, 'maj7']], minor: [[0, 'm'], [8, 'maj7'], [3, ''], [10, '']] },
+    why: 'Sintes de estilo analógico (supersaw, pad que respira con el bombo, pluck con eco al puntillo), subgrave y batería electrónica. Cada emoción tiene su pulso: house, trance, techno, half-time, lo-fi, ambient, synthwave, deep, breakbeat o IDM.',
+  },
 };
 export const MOVEMENT_IDS = Object.keys(MOVEMENTS);
+
+// Línea de tiempo 1300 → 2026: las nueve épocas que se eligen con los chips (ids de MOVEMENTS)
+export const ERAS = [
+  { id: 'medieval', year: 1300, label: 'Medieval' },
+  { id: 'renacimiento', year: 1500, label: 'Renacimiento' },
+  { id: 'barroco', year: 1700, label: 'Barroco' },
+  { id: 'neoclasicismo', year: 1780, label: 'Clásico' },
+  { id: 'romanticismo', year: 1850, label: 'Romántico' },
+  { id: 'impresionismo', year: 1900, label: 'Impresionismo' },
+  { id: 'jazz', year: 1935, label: 'Jazz' },
+  { id: 'rock', year: 1965, label: 'Rock y pop' },
+  { id: 'electronica', year: 2026, label: 'Electrónica' },
+];
+export const ERA_IDS = ERAS.map((e) => e.id);
+
+// Sinónimos aceptados en los enlaces (?epoca=clasico, ?epoca=edm…); los ids de siempre siguen valiendo
+const ERA_ALIASES = {
+  clasico: 'neoclasicismo', clasica: 'neoclasicismo', clasicismo: 'neoclasicismo', romantico: 'romanticismo',
+  romantica: 'romanticismo', impresionista: 'impresionismo', electronico: 'electronica', edm: 'electronica',
+  techno: 'electronica', house: 'electronica', 'rock-y-pop': 'rock', pop: 'rock', swing: 'jazz', 'ars-nova': 'medieval',
+};
+/** Id de época/movimiento válido a partir de un id o sinónimo (o undefined). */
+export function resolveEra(x) {
+  if (!x) return undefined;
+  const k = String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  if (MOVEMENTS[k]) return k;
+  return ERA_ALIASES[k] || undefined;
+}
+
+// Pulso de la electrónica según la emoción: patrones de 16 semicorcheas por compás
+// (x = golpe; en el bajo: x = fundamental, o = octava, 5 = quinta). bass808: subgrave largo.
+export const GROOVES = {
+  house: { label: 'House', bpm: 124, kick: 'x...x...x...x...', snare: '....x.......x...', snareKind: 'eclap', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', bass: '..x...x...x...x.', arp: 8, pump: 0.6 },
+  trance: { label: 'Trance', bpm: 138, kick: 'x...x...x...x...', snare: '....x.......x...', snareKind: 'eclap', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', bass: '.xxx.xxx.xxx.xxx', arp: 16, pump: 0.75 },
+  techno: { label: 'Techno', bpm: 132, kick: 'x...x...x...x...', snare: '....x.......x...', snareKind: 'eclap', hat: 'xxxxxxxxxxxxxxxx', open: '..x...x...x...x.', bass: 'x.xox.xox.xox.xo', arp: 16, pump: 0.5, acid: true },
+  halftime: { label: 'Half-time', bpm: 140, kick: 'x.........x.....', snare: '........x.......', snareKind: 'esnare', hat: 'x.x.x.x.x.x.x.x.', open: '', bass: 'x.........x.....', bass808: true, arp: 0, pump: 0.3 },
+  lofi: { label: 'Lo-fi', bpm: 82, kick: 'x......x..x.....', snare: '....x.......x...', snareKind: 'esnare', hat: 'x.x.x.x.x.x.x.x.', open: '', bass: 'x......x..x.....', bass808: true, arp: 0, keys: 'rhodes', swing: 0.58, pump: 0.25, soft: true, climax: 'rhodes' },
+  ambient: { label: 'Ambient', bpm: 96, kick: '', snare: '', snareKind: 'esnare', hat: '..x...x...x...x.', open: '', bass: 'x...............', bass808: true, arp: 8, pump: 0.2, soft: true, climax: 'epad' },
+  synthwave: { label: 'Synthwave', bpm: 100, kick: 'x.......x.......', snare: '....x.......x...', snareKind: 'esnare', hat: 'x.x.x.x.x.x.x.x.', open: '', bass: 'x.o.x.o.x.o.x.o.', arp: 16, pump: 0.4 },
+  deep: { label: 'Deep house', bpm: 118, kick: 'x...x...x...x...', snare: '....x.......x...', snareKind: 'eclap', hat: '', open: '..x...x...x...x.', bass: 'x..x..x...x..x..', arp: 0, keys: 'rhodes', pump: 0.5, climax: 'rhodes' },
+  breaks: { label: 'Breakbeat', bpm: 122, kick: 'x.x.......xx....', snare: '....x.......x..x', snareKind: 'esnare', hat: 'x.x.x.x.x.x.x.x.', open: '', bass: 'x.....x...x.....', arp: 16, pump: 0.35 },
+  idm: { label: 'IDM', bpm: 110, kick: 'x..x....x.x.....', snare: '.....x......x..x', snareKind: 'esnare', hat: 'x.xx.x.xx.x.x.xx', open: '', bass: 'x......x..x.....', arp: 12, pump: 0.3 },
+};
+const ELECTRO_FEEL = {
+  alegria: 'house', euforia: 'trance', ira: 'techno', miedo: 'halftime', tristeza: 'lofi', calma: 'ambient',
+  nostalgia: 'synthwave', amor: 'deep', misterio: 'breaks', incertidumbre: 'idm',
+};
+// Jazz: escobillas en lo íntimo, ride con palillos en lo enérgico
+const JAZZ_FEEL = {
+  tristeza: { label: 'Balada con escobillas', brush: true }, calma: { label: 'Balada con escobillas', brush: true },
+  nostalgia: { label: 'Balada con escobillas', brush: true }, amor: { label: 'Balada con escobillas', brush: true },
+  misterio: { label: 'Swing con escobillas', brush: true }, incertidumbre: { label: 'Swing con escobillas', brush: true },
+  alegria: { label: 'Swing' }, euforia: { label: 'Swing rápido' }, ira: { label: 'Bebop', bombs: true }, miedo: { label: 'Swing oscuro', brush: true },
+};
+// Rock: balada limpia, pop en corcheas, rock con distorsión o half-time pesado
+const ROCK_FEEL = {
+  tristeza: { label: 'Balada', kind: 'ballad' }, calma: { label: 'Balada', kind: 'ballad' }, nostalgia: { label: 'Balada', kind: 'ballad' },
+  amor: { label: 'Balada', kind: 'ballad' }, alegria: { label: 'Pop rock', kind: 'pop' }, euforia: { label: 'Rock', kind: 'drive' },
+  ira: { label: 'Rock duro', kind: 'drive' }, miedo: { label: 'Half-time pesado', kind: 'half' }, misterio: { label: 'Half-time pesado', kind: 'half' },
+  incertidumbre: { label: 'Half-time pesado', kind: 'half' },
+};
+/** Pulso/estilo de interpretación de una época para una emoción (null si la época no lo define). */
+export function feelFor(movement, emotion) {
+  if (movement === 'electronica') return GROOVES[ELECTRO_FEEL[emotion] || 'house'];
+  if (movement === 'jazz') return JAZZ_FEEL[emotion] || JAZZ_FEEL.alegria;
+  if (movement === 'rock') return ROCK_FEEL[emotion] || ROCK_FEEL.alegria;
+  return null;
+}
 
 // Escalas adicionales para los movimientos (se suman a las de emotion.js)
 export const EXTRA_MODES = {
   in: { name: 'escala in (japonesa)', steps: [0, 1, 5, 7, 8] },
   yo: { name: 'escala yo (japonesa)', steps: [0, 2, 5, 7, 9] },
   tonos: { name: 'tonos enteros', steps: [0, 2, 4, 6, 8, 10] },
+  pentamenor: { name: 'pentatónica menor', steps: [0, 3, 5, 7, 10] },
 };
 
 /** Texto libre (Claude, metadatos) → id de movimiento */
@@ -150,6 +244,8 @@ export function movementFromText(text = '') {
     ['cubismo', /cubis|picasso|braque|stravinsk/], ['surrealismo', /surreal|dal[ií]|magritte/],
     ['ukiyoe', /ukiyo|hokusai|hiroshige|japon/], ['popart', /pop ?art|warhol|lichtenstein|\bpop\b/],
     ['minimalismo', /minimal|rothko|reich|glass/], ['abstracto', /abstrac|kandinsk|pollock|mondrian/],
+    ['jazz', /\bjazz|swing|bebop|\bblues/], ['rock', /\brock\b|punk|grunge|\bmetal\b/],
+    ['electronica', /electr[oó]nic|techno|\bhouse\b|trance|\bedm\b|synthwave|dubstep/],
   ];
   for (const [id, re] of map) if (re.test(t)) return id;
   return null;

@@ -7,7 +7,7 @@ import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
 import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
-import { MOVEMENTS, MOVEMENT_IDS, movementFromText, movementOfSummary } from './compose/movements.js';
+import { MOVEMENTS, MOVEMENT_IDS, ERAS, resolveEra, movementFromText, movementOfSummary } from './compose/movements.js';
 import ARTE from './paint/direccion-arte.json';
 import { ScoreStream } from './audio/stream.js';
 import { initLive } from './ui/live.js';
@@ -159,6 +159,10 @@ const INST_ES = {
   organ: 'órgano', synthpad: 'pad', synthlead: 'sinte', subbass: 'subgrave', guitar: 'guitarra', epiano: 'piano eléctrico',
   oboe: 'oboe', clarinet: 'clarinete', bassoon: 'fagot', trumpet: 'trompeta', trombone: 'trombón', tuba: 'tuba', viola: 'viola',
   tremolo: 'cuerdas en trémolo', piccolo: 'flautín', glockenspiel: 'glockenspiel', marimba: 'marimba', timpaniM: 'timbales',
+  recorder: 'flauta dulce', lute: 'laúd', voices: 'voces', strings2: 'cuerdas', vibraphone: 'vibráfono', musicbox: 'caja de música',
+  bells: 'campanas', dulcimer: 'salterio', koto: 'koto', shakuhachi: 'shakuhachi', sax: 'saxo', jbass: 'bajo',
+  drive: 'guitarra con distorsión', eguitar: 'guitarra eléctrica', rhodes: 'piano eléctrico', supersaw: 'supersaw',
+  epad: 'pad analógico', synthpluck: 'pluck con eco', ebass: 'bajo analógico', sub808: 'subgrave 808',
 };
 const emo = { id: 'tristeza', gen: 0, painter: null, stream: null, raf: 0, idle: 0, rec: null, busy: false, out: null, dest: null, live: null, score: null, share10: false, t0: 0 };
 const eCanvas = $('emo-canvas');
@@ -170,7 +174,44 @@ const accentOf = (id) => ART[id]?.acento || EMOTIONS[id].color;
 const movementOptions = (sel, auto) => { sel.innerHTML = (auto ? `<option value="">${esc(auto)}</option>` : '') + MOVEMENT_IDS.map((m) => `<option value="${m}">${MOVEMENTS[m].emoji} ${esc(MOVEMENTS[m].label)} · ${esc(MOVEMENTS[m].era)}</option>`).join(''); };
 movementOptions($('emo-movement'), 'Automático (según la emoción)');
 movementOptions($('paint-movement'));
-$('emo-movement').addEventListener('change', () => renderEmotionNotes());
+$('emo-movement').addEventListener('change', () => { syncEraChips(); renderEmotionNotes(); });
+
+// Línea de tiempo de épocas: chips que manejan el mismo <select> (enlaces y retos siguen igual)
+const ERA_CHIPS = [{ id: '', year: '', label: 'Automático', icon: '✦' }, ...ERAS.map((e) => ({ ...e, icon: MOVEMENTS[e.id].emoji }))];
+ERA_CHIPS.forEach((era, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'era';
+  b.dataset.era = era.id;
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-label', era.year ? `${era.label}, ${era.year}` : 'Automático: la época la elige la emoción');
+  b.innerHTML = `<span class="i" aria-hidden="true">${era.icon}</span><span class="l">${esc(era.label)}</span>${era.year ? `<span class="y" aria-hidden="true">${era.year}</span>` : ''}`;
+  b.addEventListener('click', () => {
+    if (emo.busy) return;
+    $('emo-movement').value = era.id;
+    syncEraChips(true);
+    renderEmotionNotes();
+    status(era.id ? `${era.icon} ${era.label} (${era.year}): tocá «Pintar lo que siento» o una emoción.` : 'Época automática: la elige la emoción.');
+  });
+  b.addEventListener('keydown', (ev) => {
+    const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+    if (!k) return;
+    ev.preventDefault();
+    const nb = $('emo-eras').children[(i + k + ERA_CHIPS.length) % ERA_CHIPS.length];
+    nb.click(); nb.focus();
+  });
+  $('emo-eras').append(b);
+});
+function syncEraChips(scroll = false) {
+  const v = $('emo-movement').value;
+  [...$('emo-eras').children].forEach((x) => {
+    const on = x.dataset.era === v;
+    x.setAttribute('aria-checked', String(on));
+    x.tabIndex = on || (!ERA_CHIPS.some((e) => e.id === v) && x.dataset.era === '') ? 0 : -1;
+    if (on && scroll) x.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  });
+}
+syncEraChips();
 
 function renderEmotionNotes() {
   const mv = $('emo-movement').value || undefined;
@@ -945,7 +986,8 @@ async function applyChallenge(c, { autoplay = false } = {}) {
   if (!c) return;
   if (c.mode === 'emocion') {
     if (EMOTIONS[c.emotion]) selectEmotion(c.emotion);
-    if (c.movement && MOVEMENTS[c.movement]) $('emo-movement').value = c.movement;
+    const mv = resolveEra(c.movement);
+    if (mv) { $('emo-movement').value = mv; syncEraChips(true); }
     if (c.intensity) { $('emo-intensity').value = c.intensity; $('emo-int-out').textContent = `${Math.round(c.intensity * 100)}%`; }
     if (c.seconds && [...$('emo-seconds').options].some((o) => Number(o.value) === c.seconds)) $('emo-seconds').value = String(c.seconds);
     if (c.format) $('emo-format').value = c.format;
@@ -953,7 +995,7 @@ async function applyChallenge(c, { autoplay = false } = {}) {
     $('top').scrollIntoView({ behavior: 'auto' });
     const e = EMOTIONS[emo.id];
     if (autoplay) { startEmotion(false); return; }
-    status(`Reto: ${e.emoji} ${e.label}${c.movement && MOVEMENTS[c.movement] ? ` · ${MOVEMENTS[c.movement].label}` : ''}. Tocá «Pintar lo que siento».`);
+    status(`Reto: ${e.emoji} ${e.label}${mv ? ` · ${MOVEMENTS[mv].label}` : ''}. Tocá «Pintar lo que siento».`);
     $('emo-play').focus();
     return;
   }
@@ -967,7 +1009,7 @@ async function applyChallenge(c, { autoplay = false } = {}) {
     if (idx < 0) { status('No encontré esa obra; elegí una de la galería.'); return; }
     if (c.format) $('paint-format').value = c.format;
     [...$('paint-library').children][idx].click();
-    if (c.movement && MOVEMENTS[c.movement]) paint.movement = c.movement;
+    if (resolveEra(c.movement)) paint.movement = resolveEra(c.movement);
     await waitFor(() => !$('paint-analyze').disabled);
     $('paint-analyze').click();
     await waitFor(() => !$('paint-play').disabled);
@@ -1043,8 +1085,10 @@ if (incoming) {
   const tap = $('tap-start');
   const e = EMOTIONS[incoming.emotion];
   const from = incoming.from ? `${incoming.from} te mandó ` : 'Te mandaron ';
+  const era = incoming.mode === 'emocion' ? resolveEra(incoming.movement) : undefined;
+  if (era) { $('emo-movement').value = era; syncEraChips(); } // la época del reto ya queda marcada
   tap.querySelector('.tap-what').textContent = incoming.mode === 'emocion' && e
-    ? `${from}su ${e.label.toLowerCase()} ${e.emoji}`
+    ? `${from}su ${e.label.toLowerCase()} ${e.emoji}${era ? ` en ${MOVEMENTS[era].label} ${MOVEMENTS[era].emoji}` : ''}`
     : incoming.mode === 'cuadro' ? `${from}un cuadro que canta 🖼️` : incoming.mode === 'musica' ? `${from}una música que pinta ♪` : `${from}un reto`;
   tap.hidden = false;
   tap.addEventListener('click', () => { tap.hidden = true; ctx(); applyChallenge(incoming, { autoplay: true }); }, { once: true });

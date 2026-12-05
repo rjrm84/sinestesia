@@ -1156,3 +1156,38 @@ button.rec10 {
 }
 button.rec10:hover:not(:disabled) { background: color-mix(in oklab, var(--accent-emo, var(--gold)) 14%, var(--wall)); }
 button.rec10::first-letter { color: #e5604d; }
+
+/* Línea de tiempo de épocas (1300 → 2026) */
+.eras { margin: 4px 0 10px; }
+.eras-title { margin: 0 0 6px; font-size: 0.85rem; letter-spacing: 0.02em; color: var(--ink, inherit); }
+.eras-title span { opacity: 0.6; font-variant-numeric: tabular-nums; margin-left: 6px; }
+.eras-hint { margin: 6px 0 0; }
+.era-line {
+  position: relative; display: flex; gap: 6px;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter) 6px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+}
+.era-line::-webkit-scrollbar { display: none; }
+.era-line .era {
+  flex: none; scroll-snap-align: center; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 74px; min-height: 52px; padding: 6px 10px; border-radius: 14px;
+  background: color-mix(in oklab, var(--accent-emo, var(--gold)) 6%, var(--wall));
+  border: 1px solid var(--line);
+}
+.era-line .era .y { font-size: 0.72rem; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.era-line .era .l { font-size: 0.86rem; white-space: nowrap; }
+.era-line .era .i { font-size: 0.95rem; line-height: 1; }
+.era-line .era::after { /* hilo de la línea de tiempo entre chips */
+  content: ''; position: absolute; right: -7px; top: 50%; width: 6px; height: 1px;
+  background: var(--line);
+}
+.era-line .era:last-child::after { display: none; }
+.era-line .era[aria-checked=true] {
+  background: color-mix(in oklab, var(--accent-emo, var(--gold)) 26%, var(--wall));
+  border-color: var(--accent-emo, var(--gold));
+  box-shadow: 0 0 16px -5px var(--accent-emo, var(--gold));
+}
+.era-line .era[aria-checked=true] .y { opacity: 0.9; }

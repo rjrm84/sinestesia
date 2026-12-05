@@ -4,16 +4,19 @@
 // su filtro de brillo y su envolvente.
 
 import { hallFor } from './hall.js';
+import { MODERN_INSTRUMENTS, MODERN_PERC, MODERN_SEND, MODERN_FAMILY, MODERN_LV, MODERN_PLV, MODERN_PAN, MODERN_PPAN, MODERN_PCHAN, installModern } from './modern.js';
 
 export const INSTRUMENTS = [
   'piano', 'strings', 'violin', 'cello', 'contrabass', 'pizzicato',
   'brass', 'horn', 'choir', 'flute', 'harp', 'harpsichord', 'celesta', 'organ',
   'synthpad', 'synthlead', 'subbass', 'guitar', 'epiano',
+  ...MODERN_INSTRUMENTS,
 ];
 
 export const PERCUSSION = [
   'kick', 'snare', 'hat', 'openhat', 'clap', 'rim', 'cymbal', 'crash', 'gong',
   'taiko', 'timpani', 'tom', 'shaker', 'riser',
+  ...MODERN_PERC,
 ];
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -30,11 +33,13 @@ const FAMILY = {
   harp: 'keys', harpsichord: 'keys', celesta: 'keys', organ: 'keys', synthpad: 'synth',
   synthlead: 'synth', subbass: 'bass', guitar: 'keys', epiano: 'keys',
   perc: 'perc', orchperc: 'orchperc',
+  ...MODERN_FAMILY,
 };
 // Envío a reverb por familia
 const SEND = {
   strings: 1, brass: 0.8, winds: 0.95, voices: 1.15, keys: 0.7, synth: 0.85,
   bass: 0.1, perc: 0.3, orchperc: 0.95,
+  ...MODERN_SEND,
 };
 // Nivel de pico por nota (vel = 1)
 const LV = {
@@ -42,20 +47,24 @@ const LV = {
   brass: 0.085, horn: 0.13, choir: 0.085, flute: 0.2, harp: 0.3, harpsichord: 0.2,
   celesta: 0.22, organ: 0.11, synthpad: 0.055, synthlead: 0.08, subbass: 0.3, guitar: 0.3,
   epiano: 0.22,
+  ...MODERN_LV,
 };
 const PLV = {
   kick: 0.9, snare: 0.45, hat: 0.16, openhat: 0.14, clap: 0.4, rim: 0.3, cymbal: 0.2,
   crash: 0.28, gong: 0.4, taiko: 0.85, timpani: 0.55, tom: 0.55, shaker: 0.14, riser: 0.22,
+  ...MODERN_PLV,
 };
 // Disposición orquestal (vista desde el público)
 const PAN = {
   piano: 0, violin: -0.45, cello: 0.4, contrabass: 0.55, pizzicato: -0.25, brass: 0.2,
   horn: 0.3, choir: 0, flute: -0.12, harp: -0.55, harpsichord: -0.1, celesta: 0.35, organ: 0,
   synthpad: 0, synthlead: 0.08, subbass: 0, guitar: -0.3, epiano: 0.12,
+  ...MODERN_PAN,
 };
 const PPAN = {
   kick: 0, snare: 0.05, hat: 0.3, openhat: 0.3, clap: -0.05, rim: 0.15, cymbal: -0.3,
   crash: 0.35, gong: 0.2, taiko: -0.1, timpani: 0.25, tom: -0.2, shaker: -0.35, riser: 0,
+  ...MODERN_PPAN,
 };
 const ORCH_PERC = new Set(['cymbal', 'crash', 'gong', 'timpani', 'taiko', 'riser']);
 
@@ -328,7 +337,7 @@ export class Orchestra {
   }
 
   // ---------- API ----------
-  play(instrument, midi, t, dur, { vel = 0.7, pan = 0, accent = false } = {}) {
+  play(instrument, midi, t, dur, { vel = 0.7, pan = 0, accent = false, pump = 0 } = {}) {
     if (!Number.isFinite(midi) || !Number.isFinite(t)) return t;
     const inst = INSTRUMENTS.includes(instrument) ? instrument : 'piano';
     t = Math.max(t, this.ctx.currentTime);
@@ -339,6 +348,7 @@ export class Orchestra {
       inst, midi, f: hz(midi), t, dur, vel, accent: !!accent, out,
       reg: clamp((midi - 21) / 87, 0, 1), // 0 = grave, 1 = agudo
       peak: LV[inst] * vcurve(vel) * (accent ? 1.25 : 1),
+      pump: Number.isFinite(pump) && pump > 0 ? pump : 0, // pulso (s) para el sidechain y el eco de la electrónica
     };
     return this['_' + inst](n);
   }
@@ -347,7 +357,7 @@ export class Orchestra {
     if (!Number.isFinite(t) || !PLV[kind]) return t;
     t = Math.max(t, this.ctx.currentTime);
     vel = clamp(Number.isFinite(vel) ? vel : 0.8, 0, 1);
-    const out = this._pan(this._chan(ORCH_PERC.has(kind) ? 'orchperc' : 'perc'), (PPAN[kind] || 0) + (pan || 0));
+    const out = this._pan(this._chan(MODERN_PCHAN[kind] || (ORCH_PERC.has(kind) ? 'orchperc' : 'perc')), (PPAN[kind] || 0) + (pan || 0));
     const peak = PLV[kind] * vcurve(vel);
     return this['_p_' + kind](t, peak, vel, out, midi);
   }
@@ -1004,3 +1014,5 @@ export class Orchestra {
     return t + dur;
   }
 }
+
+installModern(Orchestra);

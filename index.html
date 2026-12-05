@@ -72,11 +72,16 @@
       <div class="controls">
         <h2 id="emo-title">Afiná tu emoción</h2>
         <p class="hint small">Elegí la emoción arriba, en los chips. Acá ajustás intensidad, época, duración y formato.</p>
+        <div class="eras" role="group" aria-labelledby="eras-title">
+          <p id="eras-title" class="eras-title">Época de la música <span>1300 → 2026</span></p>
+          <div id="emo-eras" class="era-line" role="radiogroup" aria-labelledby="eras-title"></div>
+          <p id="eras-hint" class="hint small eras-hint">La emoción elige el clima; la época, los instrumentos, la armonía y el ritmo.</p>
+        </div>
         <div class="row">
           <label class="field grow"><span>Intensidad <output id="emo-int-out">80%</output></span>
             <input id="emo-intensity" type="range" min="0.3" max="1" step="0.05" value="0.8" />
           </label>
-          <label class="field grow"><span>Época / estilo</span>
+          <label class="field grow"><span>Más estilos</span>
             <select id="emo-movement"><option value="">Automático (según la emoción)</option></select>
           </label>
           <label class="field inline"><span>Duración</span>
