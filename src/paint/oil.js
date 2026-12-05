@@ -11,7 +11,7 @@
 // la armonía entibia o enfría la paleta y el tempo marca la velocidad del pincel.
 
 import { oilPreset, OIL_IDS } from './oil-presets.js';
-import { SCENES, makeNoise } from './oil-scenes.js';
+import { SCENES, makeNoise, interiorShaft, INTERIOR } from './oil-scenes.js';
 import { getOilGL, FLOATS_PER_VERTEX } from './oil-gl.js';
 import { Painter, drawCaption } from './painter.js';
 import { SCORE_BAND } from './scene.js';
@@ -83,6 +83,7 @@ export class OilPainter {
     const scene = SCENES[pre.scene];
     const n = gw * gh;
     const raw = new Float32Array(n), cm = new Float32Array(n), foc = new Float32Array(n);
+    const ovR = new Float32Array(n), ovG = new Float32Array(n), ovB = new Float32Array(n), ovW = new Float32Array(n);
     const [fx, fy] = pre.focus;
     for (let j = 0; j < gh; j++) {
       const y = (j + 0.5) / gh;
@@ -92,6 +93,9 @@ export class OilPainter {
         const idx = j * gw + i;
         raw[idx] = r.v; cm[idx] = r.c || 0;
         foc[idx] = Math.exp(-((Math.hypot((x - fx) * k.ax, (y - fy) * k.ay) / (pre.radius * 1.1)) ** 2));
+        if (r.col && r.w > 0) {
+          ovR[idx] = r.col[0]; ovG[idx] = r.col[1]; ovB[idx] = r.col[2]; ovW[idx] = r.w;
+        }
       }
     }
     // curva de claroscuro por rangos: fracción `shadow` por debajo de 0.38, acento ≤ ~6%
@@ -121,6 +125,19 @@ export class OilPainter {
         t += V[jj * gw + ii] * (a || b ? 1 : 2); c += a || b ? 1 : 2;
       }
       Vs[j * gw + i] = t / c;
+    }
+    // Miedo: la curva de claroscuro arma un disco con borde; lo reemplazamos
+    // por una caída suave (1 − r/R)^2.2, conservando vela y mesa.
+    if (pre.scene === 'vela') {
+      const haloR = Math.max(0.32, pre.radius * 3);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const id = j * gw + i;
+        const d = Math.hypot(((i + 0.5) / gw - fx) * k.ax, ((j + 0.5) / gh - fy) * k.ay);
+        const h = d < haloR ? (1 - d / haloR) ** 2.2 : 0;
+        const soft = 0.025 + 0.44 * h;
+        const keep = sstep(0.52, 0.78, Vs[id]);
+        Vs[id] = soft * (1 - keep) + Vs[id] * keep;
+      }
     }
     this.V = Vs; this.focusMap = foc;
     // gradiente (para seguir las formas y ubicar el detalle)
@@ -153,9 +170,56 @@ export class OilPainter {
         const k2 = lum(c) / Math.max(0.05, lum(pre.accent));
         for (let q = 0; q < 3; q++) c[q] = c[q] * (1 - w) + clamp(pre.accent[q] * k2, 0, 255) * w;
       }
+      // color explícito del diseñador (vela, sol, trapecio, anillo, silla…)
+      if (ovW[id] > 0) {
+        const w = ovW[id];
+        c[0] = c[0] * (1 - w) + ovR[id] * w;
+        c[1] = c[1] * (1 - w) + ovG[id] * w;
+        c[2] = c[2] * (1 - w) + ovB[id] * w;
+      }
       // variación de valor muy leve: que no sea un degradé de computadora
       const nv = 1 + 0.07 * (this.N.fbm(i * 0.09, j * 0.09, 3) - 0.5);
       T[id * 3] = clamp(c[0] * nv, 0, 255); T[id * 3 + 1] = clamp(c[1] * nv, 0, 255); T[id * 3 + 2] = clamp(c[2] * nv, 0, 255);
+    }
+    this._stampDust(T, gw, gh);
+    if (pre.impastoTop) {
+      const vs = Float32Array.from(Vs).sort();
+      this.vImpasto = vs[Math.max(0, Math.min(n - 1, Math.floor(n * (1 - pre.impastoTop))))];
+    } else {
+      this.vImpasto = null;
+    }
+  }
+
+  /** Polvo en el haz (nostalgia): 20–40 puntitos #E8C79A al 30%. */
+  _stampDust(T, gw, gh) {
+    const pre = this.pre, d = pre.dust;
+    if (!d) return;
+    const col = typeof d.color === 'string'
+      ? [parseInt(d.color.slice(1, 3), 16), parseInt(d.color.slice(3, 5), 16), parseInt(d.color.slice(5, 7), 16)]
+      : d.color;
+    const a = d.alpha ?? 0.3;
+    const [n0, n1] = d.n || [20, 40];
+    const count = n0 + Math.floor(this.rand() * (n1 - n0 + 1));
+    const g = INTERIOR, k = this.k;
+    const stamp = (i, j) => {
+      if (i < 0 || j < 0 || i >= gw || j >= gh) return;
+      const id = j * gw + i;
+      for (let q = 0; q < 3; q++) T[id * 3 + q] = T[id * 3 + q] * (1 - a) + col[q] * a;
+    };
+    let placed = 0, guard = 0;
+    while (placed < count && guard++ < count * 40) {
+      const x0 = g.wx + (this.rand() * 2 - 1) * g.hw * 0.9;
+      const y0 = g.wy + (this.rand() * 2 - 1) * g.hh * 0.9;
+      const tMax = (g.floorY - y0) / g.dY;
+      if (tMax < 0.2) continue;
+      const t = 0.1 + this.rand() * (tMax - 0.18);
+      const X = x0 + g.dX * t, Y = y0 + g.dY * t;
+      const x = X / k.ax, y = Y / k.ay;
+      if (x <= 0.02 || x >= 0.98 || y <= 0.02 || y >= 0.98) continue;
+      if (interiorShaft(x, y, k, true) <= 0) continue;
+      const i = clamp((x * gw) | 0, 0, gw - 1), j = clamp((y * gh) | 0, 0, gh - 1);
+      stamp(i, j);
+      placed++;
     }
   }
 
@@ -168,7 +232,16 @@ export class OilPainter {
       const a = r[m - 1], b = this.pre.accent;
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     }
-    const x = clamp(v / top) * (m - 1);
+    const stops = this.pre.rampStops;
+    const x01 = clamp(v / top);
+    if (stops && stops.length === m) {
+      let i = 0;
+      while (i < m - 2 && x01 > stops[i + 1]) i++;
+      const t = (x01 - stops[i]) / Math.max(1e-6, stops[i + 1] - stops[i]);
+      const a = r[i], b = r[i + 1];
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+    const x = x01 * (m - 1);
     const i = Math.min(m - 2, Math.floor(x)), t = x - i;
     const a = r[i], b = r[i + 1];
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -266,6 +339,10 @@ export class OilPainter {
     this.frame = 0;
     this.spawned = [0, 0, 0];
     this.nSparks = 0;
+    this.nCandle = 0;
+    this.nDust = 0;
+    this.nSun = 0;
+    this.sunLayer = null;
     this.active = [];
     this.es = 0.3; this.warm = 0;
     this.cs = new Float32Array(12); this.cs[this.tonic] = 0.5;
@@ -345,6 +422,14 @@ export class OilPainter {
       case 'convergen': a = toF + Math.PI + (x < fx ? 0.55 : -0.55) + nz * 0.5; break;
       default: a = nz * TAU;
     }
+    // form lock: que la vela y la silla no las deshaga el flujo
+    if (pre.scene === 'vela') {
+      const dx = (x / W - pre.focus[0]) * this.k.ax, dy = (y / P - pre.focus[1]) * this.k.ay;
+      const top = 0.012, h = 0.10, w = 0.034, ty = top + h;
+      if (Math.abs(dx) < w + 0.02 && dy > top - 0.008 && dy < ty + 0.008) a = Math.PI / 2 + nz * 0.12;
+      else if (dy > ty - 0.008 && Math.hypot(dx / 0.175, (dy - ty) / 0.0525) < 1.15) a = nz * 0.18;
+      else if (dy < top && dy > -0.05 && Math.abs(dx) < 0.02) a = Math.PI / 2 + nz * 0.08;
+    }
     // seguir las formas: tangente a las curvas de nivel del boceto
     const id = this._cell(x, y);
     const gm = this.gm[id];
@@ -406,6 +491,12 @@ export class OilPainter {
     if (at) [x, y] = at; else [x, y, cell] = this._pick(level);
     const e = this.es;
     let R = this.R[level] * (0.6 + this.rand() * 0.8) * (0.82 + 0.45 * e);
+    if (pre.brushNear) {
+      const dd = Math.hypot((x / W - pre.focus[0]) * this.k.ax, (y / P - pre.focus[1]) * this.k.ay);
+      const near = dd < pre.radius * (pre.brushNear.within ?? 0.5);
+      const sz = near ? pre.brushNear.size : pre.brushNear.far;
+      R *= sz / (pre.brush.size || 1);
+    }
     if (pre.radial) {
       // el pincel crece hacia afuera: fino en el núcleo, ancho en la periferia
       const dd = Math.hypot((x / W - pre.focus[0]) * this.k.ax, (y / P - pre.focus[1]) * this.k.ay);
@@ -459,8 +550,10 @@ export class OilPainter {
     void cell;
     const L = lum(col);
     const vId = this._cell(x, y);
-    // impasto fuerte solo en el 8% más claro (alegría); el resto, delgado
-    const top = pre.impastoTop ? (this.V[vId] > 0.9 ? 1 : 0.18 * this.V[vId]) : (0.15 + 0.85 * Math.pow(L, 1.4));
+    // impasto fuerte solo en el percentil más claro (alegría: 5%); el resto, casi plano
+    const top = pre.impastoTop
+      ? (this.V[vId] >= (this.vImpasto ?? 0.93) ? 1 : 0.06)
+      : (0.15 + 0.85 * Math.pow(L, 1.4));
     const imp = pre.impasto * top * (level === 0 ? 0.35 : level === 1 ? 0.75 : 1) * (0.7 + 0.6 * e);
     const alpha = b.alpha * (level === 0 ? 0.62 : 1);
     this.active.push({
@@ -482,6 +575,98 @@ export class OilPainter {
     const pts = [x, y, x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l];
     this.active.push({ pts, len: l, R, col, alpha: 1, done: 0, seed: this.rand() * 100, freq: 3, dry: 0, h: 0.9, knife: 0, bristle: 0, round: true });
     this.nSparks++;
+  }
+
+  /** Llama con núcleo #FFF1C9 y rim light #FFF1C9 en el borde de la cera (2–3 px). */
+  _candleMarks() {
+    const pre = this.pre, W = this.W, P = this.P, s = Math.min(W, P);
+    const fx = pre.focus[0] * W, fy = pre.focus[1] * P;
+    const push = (pts, R, col, h) => {
+      let len = 0;
+      for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
+      this.active.push({
+        pts, len: Math.max(len, R), R, col, alpha: 1, done: 0, seed: this.rand() * 100,
+        freq: 2, dry: 0, h, knife: 0, bristle: 0.2, round: true,
+      });
+    };
+    const coreY = fy - 0.022 * s, core = [255, 241, 201];
+    push([fx, coreY + 0.004 * s, fx, coreY - 0.006 * s], s * 0.0036, core, 0.7);
+    const rimY = fy + 0.012 * s, rim = [255, 241, 201], rw = 0.032 * s;
+    push([fx - rw, rimY, fx + rw, rimY], s * 0.0032, rim, 0.45);
+    this.nCandle = 1;
+  }
+
+  /** Polvo del haz: 20–40 puntitos de 2–3 px, #E8C79A al 45%. */
+  _dustMarks() {
+    const d = this.pre.dust;
+    if (!d) { this.nDust = 1; return; }
+    const col = [232, 199, 154];
+    const a = d.alpha ?? 0.45;
+    const [n0, n1] = d.n || [20, 40];
+    const count = n0 + Math.floor(this.rand() * (n1 - n0 + 1));
+    const g = INTERIOR, k = this.k, W = this.W, P = this.P;
+    const R = 2.5; // 2–3 px
+    let placed = 0, guard = 0;
+    while (placed < count && guard++ < count * 40) {
+      const x0 = g.wx + (this.rand() * 2 - 1) * g.hw * 0.9;
+      const y0 = g.wy + (this.rand() * 2 - 1) * g.hh * 0.9;
+      const tMax = (g.floorY - y0) / g.dY;
+      if (tMax < 0.2) continue;
+      const t = 0.1 + this.rand() * (tMax - 0.18);
+      const X = x0 + g.dX * t, Y = y0 + g.dY * t;
+      const x = (X / k.ax) * W, y = (Y / k.ay) * P;
+      if (x < 8 || x > W - 8 || y < 8 || y > P - 8) continue;
+      if (interiorShaft(X / k.ax, Y / k.ay, k, true) <= 0) continue;
+      const pts = [x, y, x + 0.6, y - 0.4];
+      this.active.push({
+        pts, len: R, R, col, alpha: a, done: 0, seed: this.rand() * 100,
+        freq: 2, dry: 0, h: 0.2, knife: 0, bristle: 0, round: true,
+      });
+      placed++;
+    }
+    this.nDust = 1;
+  }
+
+  /** Disco del sol de calma, después de los barridos del cielo; 2–3 trazos horizontales al 25%. */
+  _sunDisc() {
+    const pre = this.pre, W = this.W, P = this.P, s = Math.min(W, P);
+    const fx = pre.focus[0] * W, fy = pre.focus[1] * P;
+    const rad = 0.05 * s, hz = 0.685 * P;
+    const layer = document.createElement('canvas');
+    layer.width = W; layer.height = P;
+    const x = layer.getContext('2d');
+    x.save();
+    x.beginPath();
+    x.rect(0, 0, W, hz + 1);
+    x.clip();
+    const g = x.createRadialGradient(fx, fy, 0, fx, fy, rad);
+    g.addColorStop(0, 'rgba(243,230,196,1)');
+    g.addColorStop(0.82, 'rgba(243,230,196,1)');
+    g.addColorStop(1, 'rgba(243,230,196,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(fx, fy, rad, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
+    // 2–3 trazos horizontales finos al 25% sobre el disco, para que siga siendo óleo
+    x.strokeStyle = 'rgba(210,185,140,0.25)';
+    x.lineWidth = 1.4;
+    x.lineCap = 'round';
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const yy = fy - rad * 0.45 + (i / (n - 1)) * rad * 0.9;
+      const half = Math.sqrt(Math.max(0, 1 - ((yy - fy) / rad) ** 2)) * rad * 0.78;
+      x.beginPath();
+      x.moveTo(fx - half, yy);
+      x.lineTo(fx + half, yy);
+      x.stroke();
+    }
+    this.sunLayer = layer;
+    this.nSun = 1;
+  }
+
+  _blitSun(c) {
+    if (this.sunLayer) c.drawImage(this.sunLayer, 0, 0);
   }
 
   /** Ancho relativo a lo largo del trazo (u 0..1): carga al principio, cola seca. */
@@ -598,6 +783,7 @@ export class OilPainter {
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     if (this.gl && !this.gl.lost) {
       c.drawImage(this.gl.composite(o), 0, 0);
+      this._blitSun(c);
       return;
     }
     if (this.gl && this.gl.lost) { this.gl = null; this._initRenderer(); }
@@ -612,6 +798,7 @@ export class OilPainter {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${(pre.vignette * 0.85).toFixed(3)})`);
     c.fillStyle = g; c.fillRect(0, 0, W, P);
     void fx; void fy;
+    this._blitSun(c);
   }
 
   /**
@@ -669,6 +856,9 @@ export class OilPainter {
       }
     }
     if (this.pre.brush.sparks && progress > 0.55 && this.nSparks < this.pre.brush.sparks && fr % 3 === 0) this._spark();
+    if (this.pre.scene === 'vela' && progress > 0.72 && !this.nCandle) this._candleMarks();
+    if (this.pre.dust && progress > 0.7 && !this.nDust) this._dustMarks();
+    if (this.pre.scene === 'marina' && progress > 0.82 && !this.nSun) this._sunDisc();
     this._advance();
     if (fr % 10 === 0) this._snapshot();
     if (this.opts.offline ? fr % 200 === 0 : (fr % this.compEvery === 0 || fr < 3)) this._compose();
