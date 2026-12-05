@@ -33,34 +33,86 @@ export function drawWatermark(g, W, H) {
   g.restore();
 }
 
-/** Pantalla final: fundido sobre el último cuadro con título, lema y enlace. */
-export function drawEndCard(g, W, H, k, { title = '', cta = '¿Qué sonaría tu cuadro?' } = {}) {
-  const e = Math.min(1, k * 1.6);
-  g.fillStyle = `rgba(14,11,8,${0.82 * e})`;
-  g.fillRect(0, 0, W, H);
+const NIGHT = '#14100c';
+const SERIF = '"Cormorant Garamond", Georgia, serif';
+const SANS = 'Inter, system-ui, sans-serif';
+
+/** Texto en versalitas con tracking (+0.06em), alineado a la izquierda. */
+function smallCaps(g, text, x, y, size, maxW) {
+  g.font = `600 ${Math.round(size)}px ${SANS}`;
+  if ('letterSpacing' in g) g.letterSpacing = `${(size * 0.06).toFixed(1)}px`;
+  g.fillText(String(text).toUpperCase(), x, y, maxW);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+}
+
+/**
+ * Tarjeta de museo: el cuadro a sangre arriba con marco fino dorado y, debajo, la placa
+ * (emoción, tonalidad · bpm · estilo, fecha y firma). Todo el texto queda dentro de la zona
+ * segura de Instagram/TikTok en 9:16 (y entre 13 % y 75 % del alto, x ≤ 84 % del ancho).
+ * @param {CanvasImageSource} art imagen del cuadro terminado
+ */
+export function drawPlaqueCard(g, W, H, art, o = {}, k = 1) {
+  const e = Math.min(1, k * 2.5);
+  const vertical = H > W * 1.2;
   g.save();
-  g.globalAlpha = Math.min(1, Math.max(0, (k - 0.15) * 2));
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const u = Math.min(W, H);
-  if (title) {
-    g.font = `italic ${Math.round(u * 0.045)}px "Cormorant Garamond", Georgia, serif`;
-    g.fillStyle = 'rgba(242,233,218,0.8)';
-    g.fillText(title, W / 2, H * 0.3, W * 0.9);
+  g.globalAlpha = e;
+  g.fillStyle = NIGHT;
+  g.fillRect(0, 0, W, H);
+  // cuadro a sangre (recorte "cover"), dejando abajo lugar para la placa
+  const artH = Math.round(H * (vertical ? 0.6 : 0.62));
+  if (art) {
+    const aw = art.width, ah = art.height * (o.artFrac || 1);
+    const sc = Math.max(W / aw, artH / ah);
+    const dw = aw * sc, dh = ah * sc;
+    g.drawImage(art, 0, 0, aw, ah, (W - dw) / 2, (artH - dh) / 2, dw, dh);
   }
-  g.font = `600 ${Math.round(u * 0.11)}px "Cormorant Garamond", Georgia, serif`;
+  // marco de museo: filete dorado doble y sombra hacia la placa
+  const m = Math.round(Math.min(W, H) * 0.018);
+  g.strokeStyle = GOLD; g.lineWidth = Math.max(2, m * 0.28);
+  g.strokeRect(m, m, W - 2 * m, artH - 2 * m);
+  g.strokeStyle = 'rgba(236,200,131,0.45)'; g.lineWidth = Math.max(1, m * 0.1);
+  g.strokeRect(m * 1.7, m * 1.7, W - 3.4 * m, artH - 3.4 * m);
+  const sh = g.createLinearGradient(0, artH, 0, artH + m * 3);
+  sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sh; g.fillRect(0, artH, W, m * 3);
+  // placa
+  g.globalAlpha = Math.min(1, Math.max(0, (k - 0.4) * 2.5));
+  const x = Math.round(W * 0.08), maxW = Math.round(W * 0.76);
+  const u = vertical ? W : Math.min(W, H) * 1.15;
+  let y = artH + Math.round(u * 0.11);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = `italic 600 ${Math.round(u * 0.085)}px ${SERIF}`;
+  g.fillStyle = o.accent || GOLD;
+  g.fillText(o.emotion || o.title || 'Sinestesia', x, y, maxW);
+  y += Math.round(u * 0.06);
   g.fillStyle = INK;
-  g.fillText('Sinestesia', W / 2, H * 0.44);
-  g.font = `italic ${Math.round(u * 0.042)}px "Cormorant Garamond", Georgia, serif`;
+  if (o.meta) { smallCaps(g, o.meta, x, y, u * 0.026, maxW); y += Math.round(u * 0.05); }
+  g.fillStyle = 'rgba(242,233,218,0.7)';
+  const who = [o.name ? `por ${o.name}` : '', o.date || ''].filter(Boolean).join(' · ');
+  if (who) { g.font = `400 ${Math.round(u * 0.03)}px ${SANS}`; g.fillText(who, x, y, maxW); y += Math.round(u * 0.07); }
+  if (o.cta) { g.font = `italic 500 ${Math.round(u * 0.042)}px ${SERIF}`; g.fillStyle = INK; g.fillText(o.cta, x, y, maxW); y += Math.round(u * 0.05); }
   g.fillStyle = GOLD;
-  g.fillText('La música pinta. Los cuadros cantan.', W / 2, H * 0.53, W * 0.9);
-  g.font = `500 ${Math.round(u * 0.034)}px Inter, system-ui, sans-serif`;
+  smallCaps(g, BRAND_URL, x, y, u * 0.026, maxW);
+  // firma chica abajo a la derecha, 40 %
+  g.globalAlpha *= 0.4;
+  g.textAlign = 'right';
   g.fillStyle = INK;
-  g.fillText(cta, W / 2, H * 0.64, W * 0.9);
-  g.font = `600 ${Math.round(u * 0.036)}px Inter, system-ui, sans-serif`;
-  g.fillStyle = GOLD;
-  g.fillText(BRAND_URL, W / 2, H * 0.71, W * 0.9);
+  g.font = `600 ${Math.round(u * 0.028)}px ${SERIF}`;
+  g.fillText('✦ sinestesia', W - m * 2, H - m * 2.2);
   g.restore();
+}
+
+/** Pantalla final del video: funde hacia la tarjeta de museo. */
+export function drawEndCard(g, W, H, k, opts = {}, art = null) {
+  drawPlaqueCard(g, W, H, art, opts, k);
+}
+
+/** Tarjeta 9:16 (1080×1920) para historias, como PNG. */
+export function storyCard(src, opts = {}, { W = 1080, H = 1920 } = {}) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  drawPlaqueCard(c.getContext('2d'), W, H, src, { artFrac: 0.93, ...opts }, 1);
+  return c;
 }
 
 /** Copia de un lienzo con la marca de agua (para los PNG descargados). */
@@ -102,7 +154,7 @@ export class Recorder {
       ...this.out.captureStream(this.fps).getVideoTracks(),
       ...(audioStream ? audioStream.getAudioTracks() : []),
     ]);
-    this.rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), videoBitsPerSecond: 8_000_000 });
+    this.rec = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), videoBitsPerSecond: 5_000_000 });
     this.chunks = [];
     this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.rec.start(1000);
@@ -113,18 +165,22 @@ export class Recorder {
     if (out.width !== src.width || out.height !== src.height) { out.width = src.width; out.height = src.height; }
     g.drawImage(src, 0, 0, out.width, out.height);
     if (this.ending) {
-      const k = Math.min(1, (performance.now() - this.ending) / 2500);
-      drawEndCard(g, out.width, out.height, k, this.endCard);
+      const k = Math.min(1, (performance.now() - this.ending) / 1400);
+      drawEndCard(g, out.width, out.height, k, { artFrac: 0.93, ...this.endCard }, this.snapshot);
     } else if (this.brand) {
       drawWatermark(g, out.width, out.height);
     }
   }
 
-  /** Detiene la grabación; con pantalla final añade ~2,5 s antes de cerrar el archivo. */
+  /** Detiene la grabación; con pantalla final añade ~2 s (la placa de museo) antes de cerrar. */
   async stop({ endCard = this.brand } = {}) {
     if (endCard && this.rec.state === 'recording') {
+      // copia fija del cuadro terminado para la tarjeta de museo
+      this.snapshot = document.createElement('canvas');
+      this.snapshot.width = this.src.width; this.snapshot.height = this.src.height;
+      this.snapshot.getContext('2d').drawImage(this.src, 0, 0);
       this.ending = performance.now();
-      await new Promise((r) => setTimeout(r, 2700));
+      await new Promise((r) => setTimeout(r, 2200)); // ~1 s de fundido + 1 s quieto en la placa
     }
     clearInterval(this.timer);
     return new Promise((resolve) => {

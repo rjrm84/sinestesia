@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "nota": "Direccion de arte para el render a oleo. Hex en orden: sombra profunda -> medio -> luz -> acento. 'acento' es el unico color saturado, va solo en el punto focal (max 8% del area). Parametros numericos 0-1 sugeridos para los presets.",
+  "global": {
+    "regla_oro": "Claroscuro siempre: 60% del cuadro en sombra, la luz cae sobre UN punto focal. El drama sale del contraste de valor, no de saturar todo.",
+    "tela": "lino de trama media visible en las sombras (opacidad 0.10-0.18), casi invisible en los empastes claros",
+    "empaste": "relieve por luminancia: solo luces altas y acento cargan materia; normal map con luz rasante desde arriba-izquierda (o la direccion de luz de la emocion)",
+    "barniz": "leve specular en los empastes (0.15) para que parezca oleo fresco",
+    "vineta": "ovalada, mas fuerte abajo que arriba",
+    "grano": "grano de pelicula fino 0.04 sobre todo, para que no se vea digital"
+  },
+  "emociones": {
+    "alegria": {
+      "paleta": ["#3A2410", "#8C5A1E", "#E0A23A", "#F5C860", "#FFF1C9", "#4F8FBF"],
+      "acento": "#FFF1C9",
+      "luz": { "direccion": "alta, desde arriba-derecha, sol de media manana", "dureza": 0.55, "temperatura": "calida" },
+      "contraste": 0.55,
+      "pincelada": { "tipo": "toques cortos y gordos, como coma", "largo": "corto", "flujo": "radial hacia afuera desde el foco", "carga_empaste": 0.8 },
+      "composicion": "foco en el tercio superior, luz que estalla y se abre; diagonales ascendentes",
+      "referencia": "impresionismo a plein air, luz de verano",
+      "textura": "empaste alto en luces, tela visible en el cielo",
+      "vineta": 0.2
+    },
+    "tristeza": {
+      "paleta": ["#0B1220", "#1C2B45", "#34507A", "#5B7DB8", "#A9B8CC", "#D9C9A3"],
+      "acento": "#D9C9A3",
+      "luz": { "direccion": "lateral baja desde la izquierda, ventana de lluvia", "dureza": 0.3, "temperatura": "fria, con una sola luz calida pequena" },
+      "contraste": 0.6,
+      "pincelada": { "tipo": "veladuras largas, chorreadas en vertical", "largo": "largo", "flujo": "vertical descendente", "carga_empaste": 0.25 },
+      "composicion": "foco pequeno y bajo, mucho espacio vacio arriba; horizontales pesadas",
+      "referencia": "tenebrismo barroco suavizado / periodo azul",
+      "textura": "veladuras transparentes, tela muy presente",
+      "vineta": 0.55
+    },
+    "incertidumbre": {
+      "paleta": ["#1A1822", "#3D3850", "#6F6688", "#9A8FB5", "#CFC8DA", "#E7D9A8"],
+      "acento": "#E7D9A8",
+      "luz": { "direccion": "difusa, sin fuente clara, niebla", "dureza": 0.1, "temperatura": "neutra" },
+      "contraste": 0.3,
+      "pincelada": { "tipo": "esfumato, frotado en seco que se deshace", "largo": "medio", "flujo": "remolinos lentos que no cierran", "carga_empaste": 0.15 },
+      "composicion": "foco descentrado y borroso, bordes perdidos; nada termina de definirse",
+      "referencia": "tonalismo / sfumato",
+      "textura": "pintura raspada, se ve la tela por debajo",
+      "vineta": 0.35
+    },
+    "miedo": {
+      "paleta": ["#050405", "#1E0E14", "#4A1A28", "#8A3A4F", "#C9A27A", "#F2D49B"],
+      "acento": "#F2D49B",
+      "luz": { "direccion": "una vela desde abajo, frontal-baja", "dureza": 0.9, "temperatura": "calida y sucia" },
+      "contraste": 0.95,
+      "pincelada": { "tipo": "trazos nerviosos, quebrados, como aranazo", "largo": "corto-medio", "flujo": "convergente hacia la luz, en espiral cerrada", "carga_empaste": 0.6 },
+      "composicion": "un solo punto de luz chico rodeado de negro (85% sombra)",
+      "referencia": "tenebrismo barroco, luz de vela",
+      "textura": "negros profundos lisos, empaste solo alrededor de la llama",
+      "vineta": 0.85
+    },
+    "ira": {
+      "paleta": ["#120504", "#4A0F0A", "#8E1F14", "#D6452F", "#FF8A2A", "#FFE08A"],
+      "acento": "#FFE08A",
+      "luz": { "direccion": "desde abajo-centro, fuego", "dureza": 0.85, "temperatura": "muy calida" },
+      "contraste": 0.9,
+      "pincelada": { "tipo": "espatulazos violentos, cortes en diagonal", "largo": "medio-largo", "flujo": "diagonales cruzadas, explosivo", "carga_empaste": 1.0 },
+      "composicion": "foco central-bajo con diagonales que lo atraviesan; inestable",
+      "referencia": "expresionismo / romanticismo de incendios",
+      "textura": "empaste maximo, crestas de espatula",
+      "vineta": 0.6
+    },
+    "calma": {
+      "paleta": ["#0E2124", "#1F4448", "#3C7A78", "#4FB0A5", "#BFE0D6", "#F3E6C4"],
+      "acento": "#F3E6C4",
+      "luz": { "direccion": "horizonte, atardecer bajo y frontal", "dureza": 0.25, "temperatura": "templada" },
+      "contraste": 0.35,
+      "pincelada": { "tipo": "barridos horizontales largos y fundidos", "largo": "largo", "flujo": "horizontal laminar", "carga_empaste": 0.2 },
+      "composicion": "horizonte en el tercio inferior, foco como reflejo sobre agua",
+      "referencia": "luminismo / marina al atardecer",
+      "textura": "superficie lisa, pocas crestas",
+      "vineta": 0.25
+    },
+    "nostalgia": {
+      "paleta": ["#1E140D", "#4A3121", "#8A5E3B", "#C98B5A", "#E8C79A", "#7E9A8E"],
+      "acento": "#E8C79A",
+      "luz": { "direccion": "lateral calida desde la derecha, tarde que se va", "dureza": 0.4, "temperatura": "calida tostada" },
+      "contraste": 0.5,
+      "pincelada": { "tipo": "toques suaves y algo gastados, bordes secos", "largo": "medio", "flujo": "curvas envolventes alrededor del foco", "carga_empaste": 0.4 },
+      "composicion": "foco a un costado, como un recuerdo que se escapa del cuadro",
+      "referencia": "intimismo / pintura de interior al atardecer",
+      "textura": "craquelado leve y barniz amarillento",
+      "vineta": 0.5
+    },
+    "euforia": {
+      "paleta": ["#1A0620", "#5B0F5E", "#C21E7A", "#FF5FA2", "#FFB347", "#FFF6A8"],
+      "acento": "#FFF6A8",
+      "luz": { "direccion": "multiple, desde el centro hacia afuera", "dureza": 0.7, "temperatura": "calida y saturada" },
+      "contraste": 0.75,
+      "pincelada": { "tipo": "salpicones y latigazos curvos", "largo": "largo", "flujo": "espiral expansiva", "carga_empaste": 0.9 },
+      "composicion": "foco central que explota; el cuadro parece moverse",
+      "referencia": "fauvismo / expresionismo abstracto gestual",
+      "textura": "empaste alto, gotas y salpicaduras",
+      "vineta": 0.3
+    },
+    "misterio": {
+      "paleta": ["#05060F", "#121638", "#2B3270", "#5560C9", "#9DA8E8", "#E8D7A0"],
+      "acento": "#E8D7A0",
+      "luz": { "direccion": "contraluz desde atras-arriba, luna", "dureza": 0.6, "temperatura": "fria con un destello calido" },
+      "contraste": 0.8,
+      "pincelada": { "tipo": "pinceladas finas punteadas, como polvo de estrellas", "largo": "corto", "flujo": "remolino amplio alrededor del foco", "carga_empaste": 0.45 },
+      "composicion": "foco lejano y pequeno, profundidad; camino o abertura hacia la luz",
+      "referencia": "impresionismo nocturno / nocturnos romanticos",
+      "textura": "fondo liso oscuro, puntos de empaste en las luces",
+      "vineta": 0.7
+    },
+    "amor": {
+      "paleta": ["#1F0A10", "#5A1A28", "#A23A52", "#E86A8A", "#F7C1B5", "#FFE7C2"],
+      "acento": "#FFE7C2",
+      "luz": { "direccion": "lateral suave desde la izquierda, luz de ventana", "dureza": 0.35, "temperatura": "calida rosada" },
+      "contraste": 0.55,
+      "pincelada": { "tipo": "toques redondeados y fundidos, piel", "largo": "medio", "flujo": "dos curvas que convergen en el foco", "carga_empaste": 0.5 },
+      "composicion": "foco en el centro-alto, dos masas que se acercan",
+      "referencia": "romanticismo intimo / retrato barroco de luz suave",
+      "textura": "veladuras calidas, empaste solo en las luces de piel",
+      "vineta": 0.4
+    }
+  },
+  "ui": {
+    "tipografia": {
+      "titulos": "Cormorant Garamond 600 (mantener), italica para la segunda linea",
+      "texto": "Inter 400/500, 15-16 px",
+      "numeros_y_etiquetas": "Inter 600 en versalitas con tracking +0.06em",
+      "maximo": "2 familias, nada mas"
+    },
+    "colores": {
+      "base": "mantener la sala de museo: --night #14100C, --wall #1B1611, --ink #F2E9DA, --gold #D6A85A",
+      "acento_emocion": "--accent-emo toma el 'acento' de la emocion elegida y solo tine: borde del boton principal, glow y la etiqueta de la emocion",
+      "regla": "la interfaz siempre es oscura y sobria; el color lo pone el cuadro. Nunca un fondo de UI saturado"
+    },
+    "primera_pantalla_wow_10s": [
+      "0-1 s: el lienzo ocupa toda la pantalla y ya esta pintandose solo (una emocion al azar, sin sonido hasta el primer toque). Nada de hero de texto sobre fondo vacio.",
+      "1-3 s: aparece el titulo abajo sobre degradado oscuro: 'La musica pinta. Los cuadros cantan.'",
+      "3-10 s: una fila horizontal de 10 chips de emocion (emoji + nombre, con su color) y UN solo boton dorado grande: 'Pintar lo que siento'. Tocar un chip ya arranca a pintar esa emocion con sonido.",
+      "Sacar de la primera vista los 3 botones que compiten y bajar 'Reto del dia' debajo del pliegue como tarjeta mas liviana.",
+      "La barra de pestanas de abajo hoy queda cortada en 390x844: que entren las 4 o pasarla a iconos con etiqueta corta."
+    ],
+    "tarjeta_compartir_9x16": {
+      "tamano": "1080x1920",
+      "layout": "cuadro a sangre en los 3/4 superiores, con marco fino dorado tipo museo; abajo una placa de museo sobre #14100C",
+      "placa": "linea 1: nombre de la emocion en Cormorant italica grande con su color acento; linea 2: 'Do menor eolico · 60 bpm · Tenebrismo' en Inter versalitas; linea 3: fecha",
+      "firma": "logo chico + 'sinestesia' + URL abajo a la derecha, 40% opacidad",
+      "zona_segura": "texto entre y=250 y y=1440 y x<=912 para que no lo tape la UI de Instagram/TikTok",
+      "video": "si se exporta video: 6-8 s del cuadro pintandose con la musica, cerrando 1 s en la placa"
+    }
+  }
+}
