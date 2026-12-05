@@ -80,23 +80,30 @@ export const SCENES = {
     return { v, c: 0 };
   },
 
-  // Miedo: una vela en la oscuridad, una figura apenas sugerida, iluminada desde abajo
+  // Miedo: una vela corta en la oscuridad; la luz cae en esfera (no en columna) y apenas toca la mesa
   vela(x, y, k, N, p) {
     const [fx, fy] = p.focus;
     const dx = (x - fx) * k.ax, dy = (y - fy) * k.ay;
-    // llama en forma de gota
-    const flame = Math.exp(-((dx / 0.012) ** 2 + (Math.max(0, -dy) / 0.045 + Math.max(0, dy) / 0.015) ** 2));
-    const halo = glow(Math.hypot(dx, dy * 0.9), p.radius, p.hardness);
-    // vela (cilindro) bajo la llama
-    const body = sstep(0.03, 0.022, Math.abs(dx)) * sstep(fy + 0.025, fy + 0.04, y) * sstep(fy + 0.24, fy + 0.22, y);
-    const bodyLit = body * (0.55 - (y - fy) * 1.2 + 0.25 * (dx < 0 ? 0.3 : 1));
-    // mesa que recibe la luz
-    const table = sstep(fy + 0.215, fy + 0.235, y) * Math.exp(-((dx / 0.35) ** 2)) * Math.exp(-(y - fy - 0.22) * 6);
-    // rostro/figura arriba, iluminado desde abajo
-    const fig = Math.exp(-(((x - fx) * k.ax / 0.15) ** 2 + ((y - (fy - 0.2)) * k.ay / 0.22) ** 2));
-    const figLit = fig * sstep(fy - 0.4, fy - 0.08, y) * 0.32;
-    const smoke = (N.fbm(x * 3, y * 5) - 0.5) * 0.06 * halo;
-    const v = 0.04 + 0.95 * flame + 0.3 * halo * halo + 0.12 * halo + bodyLit * 0.45 + table * 0.3 + figLit + smoke;
+    // llama chica en gota, con mecha oscura en la base
+    const flame = Math.exp(-((dx / 0.011) ** 2 + (Math.max(0, -dy) / 0.04 + Math.max(0, dy) / 0.013) ** 2));
+    // luz esférica desde la llama: cae igual para todos lados
+    const r = Math.hypot(dx, dy);
+    const halo = glow(r, p.radius, p.hardness);
+    // vela: cilindro corto color hueso, iluminado desde arriba y apenas de costado
+    const top = 0.035, h = 0.12, w = 0.05;
+    const inBody = sstep(w, w - 0.006, Math.abs(dx)) * sstep(top - 0.004, top + 0.004, dy) * sstep(top + h + 0.004, top + h - 0.004, dy);
+    const lit = 0.62 + 0.3 * Math.exp(-r / 0.1) - (dy - top) * 1.2 - 0.18 * Math.max(0, dx / w);
+    const rimTop = sstep(top + 0.014, top, dy) * inBody * 0.35;
+    // cera derretida: gota corrida a un costado
+    const drip = sstep(0.006, 0.002, Math.abs(dx - 0.026)) * sstep(top + 0.02, top + 0.03, dy) * sstep(top + 0.075, top + 0.05, dy) * 0.12;
+    const wick = sstep(0.006, 0.002, Math.abs(dx)) * sstep(-0.014, -0.008, dy) * sstep(top + 0.004, top - 0.004, dy);
+    // mesa: charco chico de luz y sombra de la vela
+    const ty = top + h;
+    const table = sstep(ty - 0.004, ty + 0.012, dy) * Math.exp(-((dx / 0.2) ** 2 + ((dy - ty) / 0.05) ** 2)) * 0.12;
+    const smoke = (N.fbm(x * 3, y * 5) - 0.5) * 0.05 * halo;
+    let v = 0.03 + 0.22 * halo * halo + 0.06 * halo + 0.9 * flame + table + smoke;
+    v = mix(v, 0.3 + 0.75 * (lit - 0.35) + rimTop + drip, inBody);
+    v = mix(v, 0.05, wick * 0.85);
     return { v, c: 0 };
   },
 
@@ -117,42 +124,73 @@ export const SCENES = {
     return { v, c: 0 };
   },
 
-  // Calma: marina al atardecer, horizonte bajo, el sol se refleja en una columna sobre el agua
+  // Calma: marina al atardecer; disco de sol claro sobre el horizonte, cielo más frío arriba,
+  // banda cálida en el horizonte y una columna de reflejo sobre el agua
   marina(x, y, k, N, p) {
-    const [fx, fy] = p.focus, hz = 0.665;
-    const g = glow(dist(x, y, fx, fy, k), p.radius, p.hardness);
+    const [fx, fy] = p.focus, hz = 0.685;
+    const d = dist(x, y, fx, fy, k);
+    const g = glow(d, p.radius, p.hardness);
+    const disk = sstep(0.052, 0.04, d) * sstep(hz, hz - 0.01, y);
     if (y < hz) {
       const streak = N.fbm(x * 1.0 * k.ax, y * 14 * k.ay);
-      const v = 0.3 + 0.3 * (y / hz) + 0.5 * g + 0.22 * (streak - 0.5);
-      return { v, c: 0.2 * (1 - g) };
+      const band = Math.exp(-Math.pow((y - (hz - 0.03)) / 0.07, 2));
+      const v = 0.12 + 0.2 * (y / hz) + 0.22 * band + 0.4 * g + 0.16 * (streak - 0.5) + 0.8 * disk;
+      return { v, c: 0 };
     }
     const t = (y - hz) / (1 - hz);
     const col = Math.exp(-Math.pow((x - fx) * k.ax / (0.05 + 0.12 * t), 2));
     const rip = 0.55 + 0.45 * Math.sin(y * 220 * (1 - t * 0.5) + N.n2(x * 6, y * 40) * 5);
-    const v = 0.34 - t * 0.2 + 0.08 * (N.fbm(x * 2, y * 20) - 0.5) + col * rip * (0.6 - t * 0.25) + g * 0.3;
-    return { v, c: 0.25 * (1 - col) };
+    const v = 0.3 - t * 0.2 + 0.06 * (N.fbm(x * 2, y * 20) - 0.5) + col * rip * (0.55 - t * 0.25) + g * 0.25;
+    return { v, c: 0 };
   },
 
-  // Nostalgia: interior al atardecer; la ventana a la derecha, un charco de luz en el piso, un jarrón
+  // Nostalgia: interior al atardecer. Ventana arriba a la derecha (marco oscuro, 4 vidrios) que
+  // tira rayos diagonales; en el piso, el rectángulo de luz proyectado y una silla en sombra
   interior(x, y, k, N, p) {
-    const [fx, fy] = p.focus;
-    const floor = 0.72;
-    // ventana: rectángulo blando
-    const win = sstep(0.13, 0.09, Math.abs(x - fx) * k.ax) * sstep(0.2, 0.15, Math.abs(y - fy) * k.ay);
-    const mullion = sstep(0.008, 0.0, Math.abs(x - fx) * k.ax) + sstep(0.008, 0.0, Math.abs(y - fy) * k.ay);
-    const g = glow(dist(x, y, fx, fy, k), p.radius, p.hardness);
-    // la luz cae en diagonal hacia el piso, a la izquierda
-    const lx = fx - (y - fy) * 0.75;
-    const shaft = y > fy ? Math.exp(-Math.pow((x - lx) * k.ax / (0.12 + (y - fy) * 0.25), 2)) * sstep(floor - 0.05, floor + 0.05, y) * 0.5 : 0;
-    // mesa + jarrón con rim light
-    const vx = 0.36, vy = 0.6;
-    const vase = sstep(0.07, 0.06, Math.hypot((x - vx) * k.ax, (y - vy) * k.ay * 0.65)) * sstep(vy - 0.13, vy - 0.1, y);
-    const table = sstep(0.004, 0.0, Math.abs(y - 0.66) - 0.012) * sstep(0.62, 0.55, Math.abs(x - 0.36) * 2);
-    const rim = vase * sstep(vx - 0.01, vx + 0.07, x) * 0.5;
-    const wall = 0.2 + 0.25 * g + 0.08 * (N.fbm(x * 3, y * 3) - 0.5) - (y > floor ? 0.06 : 0);
-    let v = wall + 0.7 * win * (1 - mullion * 0.8) + shaft + rim;
-    v = mix(v, 0.08, vase * (1 - rim) * 0.85 + table * 0.6);
-    return { v, c: (1 - g) * sstep(0.6, 0.2, x) * 0.8 };
+    const X = x * k.ax, Y = y * k.ay;
+    // ventana (en unidades del ancho): centro, medio ancho y medio alto
+    const wx = 0.78, wy = 0.52, hw = 0.15, hh = 0.25;
+    const inx = sstep(hw + 0.01, hw - 0.01, Math.abs(X - wx)), iny = sstep(hh + 0.01, hh - 0.01, Math.abs(Y - wy));
+    const frame = inx * iny > 0 ? 0 : 0;
+    const outer = 1;
+    const mull = sstep(0.026, 0.018, Math.abs(X - wx)) + sstep(0.026, 0.018, Math.abs(Y - wy));
+    const pane = inx * iny * (1 - Math.min(1, mull));
+    const g = glow(Math.hypot(X - wx, Y - wy), p.radius * 1.2, p.hardness);
+    // rayos: se trazan hacia atrás, a lo largo de la dirección de la luz, hasta el borde inferior de la ventana
+    const dX = -0.5, dY = 0.866, bottom = wy + hh;
+    const t = (Y - bottom) / dY;
+    const x0 = X - dX * t;
+    let shaft = 0;
+    if (t > 0) {
+      const inside = sstep(hw, hw - 0.01, Math.abs(x0 - wx));
+      const bar = 1 - sstep(0.026, 0.016, Math.abs(x0 - wx)); // sombra del travesaño vertical
+      shaft = inside * bar * Math.exp(-t * 0.75);
+    }
+    const floorY = 1.22;
+    const onFloor = sstep(floorY - 0.02, floorY + 0.02, Y);
+    // el piso recibe la luz como un paralelogramo (más fuerte que en el aire)
+    const patch = shaft * onFloor * sstep(1.66, 1.58, Y);
+    const rays = shaft * (1 - onFloor) * (0.1 + 0.07 * N.fbm(x * 6, y * 6));
+    // silla en sombra (respaldo con listones, asiento y patas)
+    const cx = 0.46, sy = 1.36;
+    const bx = cx - 0.2;
+    const back = sstep(0.05, 0.04, Math.abs(X - bx)) * sstep(0.84, 0.86, Y) * sstep(sy + 0.03, sy, Y)
+      + sstep(0.24, 0.22, Math.abs(X - bx - 0.1)) * sstep(0.05, 0.035, Math.abs(Y - 0.9))
+      + sstep(0.2, 0.18, Math.abs(X - bx - 0.1)) * sstep(0.03, 0.02, Math.abs(Y - 1.08));
+    const seat = sstep(0.24, 0.22, Math.abs(X - cx)) * sstep(0.05, 0.035, Math.abs(Y - sy));
+    const legs = (sstep(0.04, 0.03, Math.abs(X - (cx - 0.2))) + sstep(0.04, 0.03, Math.abs(X - (cx + 0.2)))) * sstep(sy, sy + 0.03, Y) * sstep(1.68, 1.64, Y);
+    const chair = Math.min(1, Math.max(back, seat, legs));
+    const baseboard = sstep(0.006, 0.0, Math.abs(Y - floorY));
+    let wall = 0.16 + 0.22 * g + 0.07 * (N.fbm(x * 3, y * 3) - 0.5) - 0.05 * onFloor;
+    let v = wall + rays + 0.85 * patch - baseboard * 0.05;
+    v = mix(v, 0.9 + 0.1 * g, pane);
+    v = mix(v, 0.03, (1 - pane) * (1 - outer) * 0.0);
+    v = mix(v, 0.02, chair * 0.95);
+    // marco oscuro alrededor de los vidrios
+    const frameDark = sstep(hw + 0.06, hw + 0.04, Math.abs(X - wx)) * sstep(hh + 0.06, hh + 0.04, Math.abs(Y - wy)) * (1 - pane);
+    v = mix(v, 0.03, Math.min(1, frameDark + Math.min(1, mull) * inx * iny));
+    void frame;
+    return { v, c: (1 - g) * sstep(0.7, 0.1, x) * 0.55 };
   },
 
   // Euforia: estallido central de luz con rayos y anillos; varias luces secundarias
