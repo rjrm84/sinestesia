@@ -6,9 +6,8 @@ import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compo
 import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
 import { Tour } from './compose/tour.js';
-import { EMOTIONS, EMOTION_IDS, describeEmotion, emotionSections, compose, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
+import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
 import { MOVEMENTS, MOVEMENT_IDS, movementFromText, movementOfSummary } from './compose/movements.js';
-import { renderScore } from './audio/render.js';
 import ARTE from './paint/direccion-arte.json';
 import { ScoreStream } from './audio/stream.js';
 import { initLive } from './ui/live.js';
