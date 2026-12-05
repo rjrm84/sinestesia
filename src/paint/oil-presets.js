@@ -15,7 +15,8 @@ const hex = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return 
 // weave: tela visible en sombras; grade: tinte de sombras / luces
 const SHAPE = {
   alegria: {
-    scene: 'pleno-aire', focus: [0.7, 0.2], radius: 0.36, hardness: 0.55, impastoTop: 0.08, shadow: 0.48, light: [0.62, -0.78],
+    scene: 'pleno-aire', focus: [0.7, 0.2], radius: 0.36, hardness: 0.55, impastoTop: 0.05, shadow: 0.48, light: [0.62, -0.78],
+    brushNear: { size: 0.7, far: 1.05, within: 0.5 },
     flow: 'radial', contour: 0.35,
     brush: { size: 0.85, len: 0.5, bristle: 0.8, dry: 0.3, alpha: 0.93, wet: 0.16, jitter: 0.1, comma: true },
     weave: 0.12, grade: { shadow: [1.0, 0.96, 0.9], light: [1.05, 1.0, 0.9] }, styleLabel: 'Impresionismo a pleno aire',
@@ -34,7 +35,7 @@ const SHAPE = {
   },
   miedo: {
     scene: 'vela', focus: [0.5, 0.56], radius: 0.11, accentFrac: 0.008, lightGamma: 3.6, rampOverride: { 2: '#2A160E', 3: '#5E3C1E' }, hardness: 0.9, shadow: 0.85, light: [0.0, 0.9],
-    flow: 'espiral-in', contour: 0.3,
+    flow: 'espiral-in', contour: 0.55,
     brush: { size: 0.85, len: 0.7, bristle: 0.9, dry: 0.4, alpha: 0.9, wet: 0.14, jitter: 0.22, scratch: true },
     weave: 0.08, grade: { shadow: [0.95, 0.9, 0.88], light: [1.08, 0.98, 0.84] }, styleLabel: 'Tenebrismo a la luz de una vela',
   },
@@ -45,19 +46,21 @@ const SHAPE = {
     weave: 0.1, grade: { shadow: [1.04, 0.92, 0.88], light: [1.08, 1.0, 0.86] }, styleLabel: 'Expresionismo · romanticismo de incendios',
   },
   calma: {
-    scene: 'marina', focus: [0.5, 0.66], radius: 0.34, hardness: 0.35, glowWarm: 0.85, accentFrac: 0.02, shadow: 0.55, light: [0.0, 0.35],
+    scene: 'marina', focus: [0.5, 0.66], radius: 0.34, hardness: 0.6, glowWarm: 0.85, accentFrac: 0.02, shadow: 0.55, light: [0.0, 0.35],
     flow: 'horizontal', contour: 0.1,
     brush: { size: 0.9, len: 2.2, bristle: 0.45, dry: 0.08, alpha: 0.86, wet: 0.5, jitter: 0.02, sweep: true },
     weave: 0.12, grade: { shadow: [0.96, 1.0, 1.02], light: [1.1, 1.0, 0.88] }, styleLabel: 'Luminismo · marina al atardecer',
   },
   nostalgia: {
     scene: 'interior', focus: [0.78, 0.3], radius: 0.42, hardness: 0.4, shadow: 0.62, light: [0.95, -0.25],
+    dust: { n: [20, 40], color: '#E8C79A', alpha: 0.3 },
     flow: 'luz-diagonal', contour: 0.2,
     brush: { size: 1.0, len: 0.85, bristle: 0.7, dry: 0.55, alpha: 0.85, wet: 0.24, jitter: 0.06 },
     weave: 0.14, crack: 0.5, yellow: 0.5, grade: { shadow: [1.02, 0.97, 0.9], light: [1.06, 1.0, 0.86] }, styleLabel: 'Intimismo · interior al atardecer',
   },
   euforia: {
-    scene: 'estallido', focus: [0.5, 0.44], radius: 0.28, hardness: 0.82, shadow: 0.6, lightGamma: 1.5, accentFrac: 0.045, radial: [0.7, 1.3], light: [0.0, -0.4],
+    scene: 'estallido', focus: [0.5, 0.44], radius: 0.28, hardness: 0.82, shadow: 0.45, lightGamma: 1.5, accentFrac: 0.045, radial: [0.7, 1.3], light: [0.0, -0.4],
+    rampStops: [0, 0.22, 0.48, 0.62, 1],
     flow: 'espiral-out', contour: 0.1,
     brush: { size: 1.05, len: 1.25, bristle: 0.45, dry: 0.25, alpha: 0.93, wet: 0.12, jitter: 0.1, splash: 0.18 },
     weave: 0.1, grade: { shadow: [1.04, 0.94, 1.04], light: [1.05, 1.0, 0.92] }, styleLabel: 'Fauvismo gestual',
