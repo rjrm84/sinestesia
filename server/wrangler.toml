@@ -1,0 +1,27 @@
+# Configuración del Worker de Sinestesia.
+# Los secretos NO van aquí: se guardan con `npx wrangler secret put NOMBRE` (ver README.md).
+name = "sinestesia-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Solo el origen de producción; para probar en local, ALLOWED_ORIGINS va en .dev.vars (ver README)
+ALLOWED_ORIGINS = "https://rjrm84.github.io"
+FREE_AI_PER_DAY = "3"
+PRO_AI_PER_DAY = "60"
+GLOBAL_AI_PER_DAY = "300"   # tope de toda la app al día: protege la factura de Anthropic
+PUBLISH_PER_DAY = "10"
+GLOBAL_PUBLISH_PER_DAY = "300"
+VOTES_PER_DAY = "60"
+# Pon aquí el id del precio mensual que crees en Stripe (price_…); vacío = pagos desactivados
+STRIPE_PRICE_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sinestesia"
+# Sustituye por el id que imprime `npx wrangler d1 create sinestesia`
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "sinestesia-galeria"

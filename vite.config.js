@@ -5,15 +5,19 @@ import { join } from 'node:path';
 
 // Política de seguridad de contenido: solo en producción (el servidor de desarrollo
 // necesita websockets y scripts propios de Vite). Limita a dónde puede viajar la clave.
+// Servidor opcional (server/): si la build trae VITE_API_BASE, su origen se permite para datos e imágenes
+const API_ORIGIN = (() => { try { return process.env.VITE_API_BASE ? new URL(process.env.VITE_API_BASE).origin : ''; } catch { return ''; } })();
+const withApi = (src) => (API_ORIGIN ? `${src} ${API_ORIGIN}` : src);
+
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' https://fonts.googleapis.com",
   "style-src-attr 'unsafe-inline'", // colores calculados en atributos style (valores escapados, sin scripts)
   "font-src https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://upload.wikimedia.org",
+  withApi("img-src 'self' data: blob: https://upload.wikimedia.org"),
   "media-src 'self' blob:",
-  "connect-src 'self' https://api.anthropic.com https://gleitz.github.io https://fonts.googleapis.com https://fonts.gstatic.com",
+  withApi("connect-src 'self' https://api.anthropic.com https://gleitz.github.io https://fonts.googleapis.com https://fonts.gstatic.com"),
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",
