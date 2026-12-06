@@ -66,7 +66,7 @@ export const EMOTIONS = {
     progs: [[[0, 'm'], [1, ''], [0, 'm'], [11, 'dim']], [[0, 'm'], [6, 'dim'], [1, ''], [0, 'm']]],
     rhythms: [[0.5, 0.5, 3], [0.25, 0.25, 0.5, 3], [2, 2]],
     lead: 'violin', lead2: 'choir', pad: 'tremolo', bass: 'contrabass', texture: 'heartbeat', texInst: 'cello',
-    perc: 'horror', // trémolo grave, golpes secos de chelo (col legno) y redobles de timbal ending: 'stab',
+    perc: 'horror', ending: 'stab', // trémolo grave, golpes secos de chelo (col legno) y redobles de timbal
     why: 'El modo frigio pone una 2ª menor justo encima de la tónica: un roce constante. El acorde de bII (napolitano) y el disminuido suenan a amenaza, y un pulso grave imita el latido acelerado.',
     paint: { style: 'expresionista', palette: ['#2b0f14', '#5a1f2b', '#1a1a1a', '#0b0b0b', '#c43b3b'], elements: ['montañas', 'nubes', 'figura', 'niebla'], turbulence: 0.85, horizon: 0.66 },
   },
@@ -310,7 +310,10 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     const eid = sec.emotion && EMOTIONS[sec.emotion] ? sec.emotion : emotion;
     const e = EMOTIONS[eid] || base;
     const minor = isMinorMode(e.mode);
-    const melMode = forcedMode || (M ? M.mode[minor ? 'minor' : 'major'] : e.mode);
+    // Las emociones de modo fuerte (frigio del miedo, menor armónico de la ira, lidio de la incertidumbre,
+    // dórico del misterio) conservan su modo aunque la tonalidad o la época impongan otro: es su firma audible
+    const strongMode = sec.emotion && ['miedo', 'ira', 'incertidumbre', 'misterio'].includes(eid);
+    const melMode = strongMode ? e.mode : (forcedMode || (M ? M.mode[minor ? 'minor' : 'major'] : e.mode));
     const shift = sec.shift || 0;
     const name = sec.chordName || chordName(tn + shift, sec.chord, flats);
     const { root, intervals } = parseChord(name);

@@ -81,6 +81,17 @@ export function scoreForPainting(comp) {
     const si = owner[k];
     if (si >= 0) { sceneTimes[si].t0 = Math.min(sceneTimes[si].t0, sec.t); sceneTimes[si].t1 = Math.max(sceneTimes[si].t1, sec.t + sec.dur); }
   });
+  // Eventos sonoros de lo que PASA en cada escena (lecturas curadas o Claude): la ola que se alza, el grito…
+  scenes.forEach((s, si) => {
+    const st = sceneTimes[si];
+    if (!Array.isArray(s.fx) || !Number.isFinite(st.t0)) return;
+    for (const f of s.fx) {
+      const t = st.t0 + Math.max(0, Math.min(1, Number(f.at) || 0)) * (st.t1 - st.t0);
+      const dur = Math.min(Number(f.dur) || 4, Math.max(1, st.t1 - t + 2));
+      score.events.push({ ...f, k: 'fx', t, dur });
+      score.duration = Math.max(score.duration, t + dur + 2.5);
+    }
+  });
   return { score, scenes, sceneTimes, introEnd: score.timeline[2]?.t ?? 2, main, movement };
 }
 
