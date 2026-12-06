@@ -5,6 +5,8 @@ import { heuristicDirection } from './paint/direction.js';
 import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compose/image.js';
 import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
+import { READINGS } from './library/readings.js';
+import { paintFigures } from './paint/figures.js';
 import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
 import { MOVEMENTS, MOVEMENT_IDS, ERAS, resolveEra, movementFromText, movementOfSummary } from './compose/movements.js';
@@ -410,7 +412,9 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
       const t = c.currentTime - t0;
       const p = t / total;
       if (p >= 1) { finishEmotion(true); return; }
-      emo.painter.step(emo.live.read(), Math.max(0, p));
+      const fr = emo.live.read();
+      emo.painter.step(fr, Math.max(0, p));
+      paintFigures(emo.painter, fr); // figuras que nacen del sonido
       const sec = score.timeline.find((x) => t >= x.t && t < x.t + x.dur);
       if (sec) {
         nowEl.querySelector('.chord').textContent = sec.name;
@@ -696,7 +700,7 @@ async function startMusic(record) {
     $('music-stop').disabled = false;
     status(record ? 'Pintando y grabando…' : 'Pintando…', 'busy');
     const loop = () => {
-      if (!mAudio.paused) music.painter.step(music.live.read(), mAudio.currentTime / (mAudio.duration || 1));
+      if (!mAudio.paused) { const fr = music.live.read(); music.painter.step(fr, mAudio.currentTime / (mAudio.duration || 1)); paintFigures(music.painter, fr); }
       music.raf = requestAnimationFrame(loop);
     };
     music.raf = requestAnimationFrame(loop);
@@ -823,10 +827,12 @@ $('paint-analyze').addEventListener('click', async () => {
   setBusy(P_BUTTONS, true);
   try {
     status('Mirando el cuadro…', 'busy');
-    let comp = analyzePainting(paint.img);
-    let source = 'Lectura de color, luz y bordes (sin IA)';
+    // Obra de la galería: lectura curada de lo que PASA en la escena (no solo sus colores)
+    const curated = paint.artSlug && READINGS[paint.artSlug];
+    let comp = curated ? structuredClone(curated) : analyzePainting(paint.img);
+    let source = curated ? 'Lectura de la escena: qué pasa en cada zona del cuadro' : 'Lectura de color, luz y bordes (sin IA)';
     let aiFailed = false;
-    if ($('paint-ai').checked && settings.hasKey) {
+    if (!curated && $('paint-ai').checked && settings.hasKey) {
       status('Claude está leyendo el cuadro y componiendo…', 'busy');
       try {
         comp = await readPainting(imageToBase64(paint.img), $('paint-hint').value.trim());
