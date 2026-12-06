@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'node:crypto';
-import worker, { verifyStripeSignature, corsHeaders, validatePublish, sanitizeClaudeBody, cleanText, isLicenseToken, HttpError, MAX_IMAGE } from '../server/src/app.js';
+import worker, { verifyStripeSignature, corsHeaders, validatePublish, sanitizeClaudeBody, cleanText, isLicenseToken, ipBucket, HttpError, MAX_IMAGE } from '../server/src/app.js';
 
 const ENV = { ALLOWED_ORIGINS: 'https://rjrm84.github.io,http://localhost:5173' };
-const jpeg = (n = 32) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, ...new Array(n).fill(7)]).toString('base64')}`;
+const jpeg = (n = 32) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, ...new Array(n).fill(7), 0xff, 0xd9]).toString('base64')}`;
 const req = (headers = {}) => ({ headers: new Headers(headers) });
 
 describe('firma de Stripe', () => {
@@ -76,11 +76,15 @@ describe('validación de publicaciones', () => {
     expect(() => validatePublish({ image: `data:image/jpeg;base64,${Buffer.from('<svg>').toString('base64')}` }, ENV)).toThrow(/JPEG/);
     expect(() => validatePublish({ image: jpeg(MAX_IMAGE + 10) }, ENV)).toThrow(/demasiado grande/);
     expect(() => validatePublish(null, ENV)).toThrow(HttpError);
+    // empieza como JPEG pero no termina como JPEG: carga arbitraria
+    const raw = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3, 4, 5]).toString('base64')}`;
+    expect(() => validatePublish({ image: raw }, ENV)).toThrow(/JPEG/);
   });
   it('cleanText recorta y quita controles', () => {
     expect(cleanText('a\nb<c>', 10)).toBe('abc');
     expect(cleanText('x'.repeat(100), 80)).toHaveLength(80);
     expect(cleanText(undefined, 5)).toBe('');
+    expect(cleanText('a\u202eb\u200bc', 10)).toBe('abc'); // sin trucos bidi ni de ancho cero
   });
 });
 
@@ -96,6 +100,18 @@ describe('intermediario de Claude', () => {
     expect(() => sanitizeClaudeBody({ ...ok, tools: [{ name: 'x' }] })).toThrow(/Opción/);
     expect(() => sanitizeClaudeBody({ ...ok, messages: [] })).toThrow(/mensajes/);
     expect(() => sanitizeClaudeBody([])).toThrow(HttpError);
+  });
+  it('solo deja pasar los campos que usa la app', () => {
+    const out = sanitizeClaudeBody({ ...ok, service_tier: 'priority', thinking: { type: 'adaptive' }, top_k: 5, fallbacks: 'default', output_config: { effort: 'medium' } });
+    expect(Object.keys(out).sort()).toEqual(['fallbacks', 'max_tokens', 'messages', 'model', 'output_config']);
+  });
+  it('rechaza listas de fallbacks (podrían colar otros modelos) y limita tokens gratis', () => {
+    expect(() => sanitizeClaudeBody({ ...ok, fallbacks: [{ model: 'otro' }] })).toThrow(/Opción/);
+    expect(sanitizeClaudeBody(ok, 8000).max_tokens).toBe(8000);
+  });
+  it('agrupa IPv6 por /64 y deja IPv4 igual', () => {
+    expect(ipBucket('2001:db8:aa:bb:1:2:3:4')).toBe(ipBucket('2001:db8:aa:bb:ffff:0:0:9'));
+    expect(ipBucket('203.0.113.7')).toBe('203.0.113.7');
   });
   it('reconoce solo licencias con el formato emitido', () => {
     expect(isLicenseToken('a'.repeat(48))).toBe(true);

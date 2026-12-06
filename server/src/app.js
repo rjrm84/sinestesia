@@ -14,14 +14,18 @@
 //
 // Bindings (wrangler.toml): DB (D1), IMAGES (R2).
 // Secretos (wrangler secret put): ANTHROPIC_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, IP_SALT.
-// Variables: ALLOWED_ORIGINS, STRIPE_PRICE_ID, FREE_AI_PER_DAY, PRO_AI_PER_DAY, PUBLISH_PER_DAY.
+// Variables: ALLOWED_ORIGINS, STRIPE_PRICE_ID, FREE_AI_PER_DAY, PRO_AI_PER_DAY, GLOBAL_AI_PER_DAY,
+//            PUBLISH_PER_DAY, GLOBAL_PUBLISH_PER_DAY, VOTES_PER_DAY.
 
 const ANTHROPIC = 'https://api.anthropic.com/v1/messages';
 const STRIPE = 'https://api.stripe.com/v1';
 export const MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
 const MODES = new Set(['emocion', 'musica', 'cuadro', 'vivo']);
 export const MAX_IMAGE = 400 * 1024; // bytes de la imagen publicada
-const MAX_AI_BODY = 6 * 1024 * 1024; // un cuadro en base64 cabe holgado
+const MAX_AI_BODY = 1.5 * 1024 * 1024; // la app manda un JPEG reducido (≤1568 px) y un prompt fijo
+// Campos que la app realmente usa: todo lo demás se descarta antes de llegar a Anthropic
+const CLAUDE_FIELDS = ['model', 'max_tokens', 'system', 'messages', 'output_config', 'fallbacks'];
+const FREE_MAX_TOKENS = 8000;
 const ALLOWED_BETAS = /^server-side-fallback-\d{4}-\d{2}-\d{2}$/;
 
 export default {
@@ -62,7 +66,7 @@ async function route(req, env, url) {
   const vote = /^\/api\/gallery\/(\d{1,9})\/(like|report)$/.exec(p);
   if (vote && m === 'POST') return galleryVote(req, env, Number(vote[1]), vote[2]);
   if (p === '/api/checkout' && m === 'POST') return checkout(req, env);
-  if (p === '/api/pro/claim' && m === 'GET') return claim(url, env);
+  if (p === '/api/pro/claim' && m === 'GET') return claim(req, url, env);
   if (p === '/api/pro/status' && m === 'GET') return json({ pro: !!(await licenseOf(req, env)) });
   throw new HttpError(404, 'No encontrado.');
 }
@@ -70,7 +74,7 @@ async function route(req, env, url) {
 // ------------------------------------------------------------------ utilidades
 
 function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', ...headers } });
 }
 
 const allowedOrigins = (env) => String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -101,9 +105,15 @@ async function sha256Hex(text) {
 }
 
 /** Identidad anónima: hash salado de la IP (la IP nunca se guarda). */
+export function ipBucket(ip) {
+  // IPv6: una conexión doméstica recibe un /64 entero; agrupar evita que rotar direcciones regale cuota
+  if (ip.includes(':')) return `${ip.split(':').slice(0, 4).join(':')}::/64`;
+  return ip;
+}
 async function whoOf(req, env) {
-  const ip = req.headers.get('cf-connecting-ip') || 'local';
-  return `ip:${(await sha256Hex(`${env.IP_SALT || 'sinestesia'}|${ip}`)).slice(0, 32)}`;
+  if (!env.IP_SALT) throw new HttpError(503, 'El servidor no está configurado (falta IP_SALT).');
+  const ip = ipBucket(req.headers.get('cf-connecting-ip') || 'local');
+  return `ip:${(await sha256Hex(`${env.IP_SALT}|${ip}`)).slice(0, 32)}`;
 }
 
 export const isLicenseToken = (t) => typeof t === 'string' && /^[a-f0-9]{48}$/.test(t);
@@ -123,18 +133,27 @@ async function spend(env, who, kind, limit) {
   const used = row?.n || 0;
   return { ok: used <= limit, used, limit };
 }
+/** Devuelve una unidad (p. ej. si Anthropic falló y la persona no recibió nada). */
+async function refund(env, who, kind) {
+  await env.DB.prepare('UPDATE usage SET n = MAX(0, n - 1) WHERE day = ? AND who = ? AND kind = ?').bind(today(), who, kind).run();
+}
 
 // ------------------------------------------------------------------ Claude (intermediario)
 
 /** Valida y recorta el cuerpo que la app manda a Claude. Lanza HttpError si no es aceptable. */
-export function sanitizeClaudeBody(body) {
+export function sanitizeClaudeBody(body, maxTokens = 16000) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Petición inválida.');
   if (!MODELS.has(body.model)) throw new HttpError(400, 'Modelo no permitido.');
   for (const k of ['stream', 'tools', 'tool_choice', 'mcp_servers', 'container', 'metadata']) {
     if (body[k] != null && body[k] !== false) throw new HttpError(400, 'Opción no permitida.');
   }
-  if (!Array.isArray(body.messages) || !body.messages.length) throw new HttpError(400, 'Faltan los mensajes.');
-  return { ...body, max_tokens: Math.max(1, Math.min(Number(body.max_tokens) || 4000, 16000)) };
+  if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 4) throw new HttpError(400, 'Faltan los mensajes.');
+  // fallbacks: solo el modo automático del servidor de Anthropic (una lista podría colar otros modelos)
+  if (body.fallbacks !== undefined && body.fallbacks !== 'default') throw new HttpError(400, 'Opción no permitida.');
+  const out = {};
+  for (const k of CLAUDE_FIELDS) if (body[k] !== undefined) out[k] = body[k];
+  out.max_tokens = Math.max(1, Math.min(Number(body.max_tokens) || 4000, maxTokens));
+  return out;
 }
 
 async function claude(req, env) {
@@ -145,13 +164,21 @@ async function claude(req, env) {
   if (raw.length > MAX_AI_BODY) throw new HttpError(413, 'Petición demasiado grande.');
   let parsed;
   try { parsed = JSON.parse(raw); } catch { throw new HttpError(400, 'JSON inválido.'); }
-  const body = sanitizeClaudeBody(parsed);
-
   const license = await licenseOf(req, env);
+  const body = sanitizeClaudeBody(parsed, license ? 16000 : FREE_MAX_TOKENS);
+
   const who = license ? `pro:${license.slice(0, 16)}` : await whoOf(req, env);
   const limit = Number(license ? env.PRO_AI_PER_DAY || 60 : env.FREE_AI_PER_DAY || 3);
   const q = await spend(env, who, 'ai', limit);
   const quota = { 'x-sinestesia-quota': `${Math.min(q.used, q.limit)}/${q.limit}` };
+  if (q.ok) {
+    // Tope global diario: protege la factura aunque alguien multiplique identidades
+    const g = await spend(env, 'global', 'ai', Number(env.GLOBAL_AI_PER_DAY || 300));
+    if (!g.ok) {
+      await refund(env, who, 'ai');
+      return json({ type: 'error', error: { type: 'overloaded_error', message: 'La IA del servidor llegó a su límite de hoy. La app sigue funcionando con el análisis en tu dispositivo.' } }, 503, quota);
+    }
+  }
   if (!q.ok) {
     const message = license
       ? 'Llegaste al límite diario de interpretaciones de Pro. Vuelve mañana.'
@@ -164,6 +191,10 @@ async function claude(req, env) {
   if (betas.length) headers['anthropic-beta'] = betas.join(',');
   const upstream = await fetch(ANTHROPIC, { method: 'POST', headers, body: JSON.stringify(body) });
   const text = await upstream.text();
+  if (upstream.status >= 500 || upstream.status === 401 || upstream.status === 429) {
+    await refund(env, who, 'ai'); // si falló de nuestro lado, no se descuenta
+    await refund(env, 'global', 'ai');
+  }
   return new Response(text, { status: upstream.status, headers: { 'content-type': 'application/json', ...quota } });
 }
 
@@ -171,7 +202,7 @@ async function claude(req, env) {
 
 // Quita controles y signos de etiqueta; el cliente además escapa todo al mostrarlo
 // eslint-disable-next-line no-control-regex
-export const cleanText = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
+export const cleanText = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim().slice(0, n);
 
 /** Valida una publicación. Devuelve { bytes, title, mode, link, emotion, movement } o lanza HttpError. */
 export function validatePublish(b, env) {
@@ -182,7 +213,10 @@ export function validatePublish(b, env) {
   let bytes;
   try { bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)); } catch { throw new HttpError(400, 'La imagen está dañada.'); }
   if (bytes.length > MAX_IMAGE) throw new HttpError(413, 'La imagen es demasiado grande.');
-  if (!(bytes[0] === 0xff && bytes[1] === 0xd8)) throw new HttpError(400, 'La imagen no es un JPEG válido.');
+  const n = bytes.length;
+  if (!(n > 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[n - 2] === 0xff && bytes[n - 1] === 0xd9)) {
+    throw new HttpError(400, 'La imagen no es un JPEG válido.');
+  }
   let link = '';
   try {
     const u = new URL(String(b.url || ''));
@@ -214,13 +248,16 @@ async function galleryPublish(req, env) {
   let b;
   try { b = await req.json(); } catch { throw new HttpError(400, 'JSON inválido.'); }
   const v = validatePublish(b, env);
-  const q = await spend(env, await whoOf(req, env), 'publish', Number(env.PUBLISH_PER_DAY || 10));
+  const who = await whoOf(req, env);
+  const q = await spend(env, who, 'publish', Number(env.PUBLISH_PER_DAY || 10));
   if (!q.ok) throw new HttpError(429, 'Llegaste al límite de publicaciones de hoy. Vuelve mañana.');
+  const g = await spend(env, 'global', 'publish', Number(env.GLOBAL_PUBLISH_PER_DAY || 300));
+  if (!g.ok) { await refund(env, who, 'publish'); throw new HttpError(503, 'La galería recibió muchas obras hoy. Probá mañana.'); }
   const row = await env.DB.prepare(
     "INSERT INTO gallery (title, mode, url, emotion, movement, image_key, created) VALUES (?, ?, ?, ?, ?, 'pending', ?) RETURNING id",
   ).bind(v.title, v.mode, v.link, v.emotion, v.movement, new Date().toISOString()).first();
   const key = `g/${row.id}.jpg`;
-  await env.IMAGES.put(key, v.bytes, { httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=31536000, immutable' } });
+  await env.IMAGES.put(key, v.bytes, { httpMetadata: { contentType: 'image/jpeg' } });
   await env.DB.prepare('UPDATE gallery SET image_key = ? WHERE id = ?').bind(key, row.id).run();
   return json({ id: row.id, title: v.title, image: `/api/img/${key}` }, 201);
 }
@@ -230,10 +267,16 @@ async function galleryVote(req, env, id, kind) {
   const exists = await env.DB.prepare('SELECT likes FROM gallery WHERE id = ? AND hidden = 0').bind(id).first();
   if (!exists) throw new HttpError(404, 'Esa obra ya no está en la galería.');
   const who = await whoOf(req, env);
+  const q = await spend(env, who, 'vote', Number(env.VOTES_PER_DAY || 60));
+  if (!q.ok) throw new HttpError(429, 'Llegaste al límite de votos de hoy.');
   const res = await env.DB.prepare('INSERT OR IGNORE INTO votes (item, who, kind) VALUES (?, ?, ?)').bind(id, who, kind).run();
   if (res.meta?.changes) {
     if (kind === 'like') await env.DB.prepare('UPDATE gallery SET likes = likes + 1 WHERE id = ?').bind(id).run();
-    else await env.DB.prepare('UPDATE gallery SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= 3 THEN 1 ELSE hidden END WHERE id = ?').bind(id).run();
+    else {
+      const r = await env.DB.prepare('UPDATE gallery SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= 3 THEN 1 ELSE hidden END WHERE id = ? RETURNING hidden, image_key').bind(id).first();
+      // Oculta = deja de existir: también se borra la imagen de R2
+      if (r?.hidden && env.IMAGES && /^g\/\d+\.jpg$/.test(r.image_key)) await env.IMAGES.delete(r.image_key);
+    }
   }
   const row = await env.DB.prepare('SELECT likes FROM gallery WHERE id = ?').bind(id).first();
   return json({ ok: true, likes: row?.likes ?? exists.likes });
@@ -241,13 +284,16 @@ async function galleryVote(req, env, id, kind) {
 
 async function image(url, env) {
   const key = url.pathname.slice('/api/img/'.length);
-  if (!/^g\/\d{1,9}\.jpg$/.test(key) || !env.IMAGES) return new Response('No encontrado.', { status: 404 });
+  if (!/^g\/\d{1,9}\.jpg$/.test(key) || !env.IMAGES || !env.DB) return new Response('No encontrado.', { status: 404 });
+  const row = await env.DB.prepare('SELECT hidden FROM gallery WHERE image_key = ?').bind(key).first();
+  if (!row || row.hidden) return new Response('No encontrado.', { status: 404 });
   const obj = await env.IMAGES.get(key);
   if (!obj) return new Response('No encontrado.', { status: 404 });
   return new Response(obj.body, {
     headers: {
-      'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable',
-      'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff',
+      'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600', 'content-disposition': 'inline',
+      'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff',
+      'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
     },
   });
 }
@@ -266,7 +312,8 @@ async function stripe(env, path, { method = 'GET', form } = {}) {
 }
 
 async function checkout(req, env) {
-  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID) throw new HttpError(503, 'Los pagos no están configurados.');
+  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID || !env.DB) throw new HttpError(503, 'Los pagos no están configurados.');
+  if (!(await spend(env, await whoOf(req, env), 'stripe', 20)).ok) throw new HttpError(429, 'Demasiados intentos de pago hoy. Probá mañana.');
   const origin = req.headers.get('origin'); // ya validado por CORS
   let back = `${origin}/`;
   try {
@@ -287,18 +334,26 @@ async function checkout(req, env) {
   return json({ url: session.url });
 }
 
-async function claim(url, env) {
+async function claim(req, url, env) {
   if (!env.STRIPE_SECRET_KEY || !env.DB) throw new HttpError(503, 'Los pagos no están configurados.');
   const sid = url.searchParams.get('session_id') || '';
   if (!/^cs_(test_|live_)?[A-Za-z0-9]{8,200}$/.test(sid)) throw new HttpError(400, 'Sesión de pago inválida.');
   const existing = await env.DB.prepare('SELECT token, active FROM licenses WHERE session_id = ?').bind(sid).first();
   if (existing) return json({ license: existing.token, active: !!existing.active });
-  const s = await stripe(env, `/checkout/sessions/${encodeURIComponent(sid)}`);
-  if (s.status !== 'complete' || !['paid', 'no_payment_required'].includes(s.payment_status)) throw new HttpError(402, 'El pago todavía no está completo.');
+  // Cada sesión desconocida cuesta una llamada a Stripe con nuestra clave: con límite por persona
+  if (!(await spend(env, await whoOf(req, env), 'stripe', 20)).ok) throw new HttpError(429, 'Demasiados intentos hoy. Probá mañana.');
+  const s = await stripe(env, `/checkout/sessions/${encodeURIComponent(sid)}?expand[]=subscription`);
+  // Solo una suscripción de ESTE producto, pagada y vigente, da Pro
+  const sub = s.subscription && typeof s.subscription === 'object' ? s.subscription : null;
+  const priceOk = !env.STRIPE_PRICE_ID || sub?.items?.data?.some((it) => it.price?.id === env.STRIPE_PRICE_ID);
+  if (s.mode !== 'subscription' || s.status !== 'complete' || !['paid', 'no_payment_required'].includes(s.payment_status)
+    || !sub || !['active', 'trialing'].includes(sub.status) || !priceOk) {
+    throw new HttpError(402, 'El pago todavía no está completo.');
+  }
   const token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
   // INSERT OR IGNORE + relectura: si dos pestañas reclaman a la vez, ambas reciben la misma licencia
-  await env.DB.prepare('INSERT OR IGNORE INTO licenses (token, session_id, customer, active, created) VALUES (?, ?, ?, 1, ?)')
-    .bind(token, sid, String(s.customer || ''), new Date().toISOString()).run();
+  await env.DB.prepare('INSERT OR IGNORE INTO licenses (token, session_id, customer, active, created, updated) VALUES (?, ?, ?, 1, ?, ?)')
+    .bind(token, sid, String(s.customer || ''), new Date().toISOString(), Number(s.created) || 0).run();
   const row = await env.DB.prepare('SELECT token, active FROM licenses WHERE session_id = ?').bind(sid).first();
   return json({ license: row.token, active: !!row.active });
 }
@@ -331,12 +386,14 @@ async function stripeWebhook(req, env) {
   let event;
   try { event = JSON.parse(payload); } catch { return json({ error: 'JSON inválido.' }, 400); }
   const obj = event.data?.object || {};
+  const when = Number(event.created) || 0;
+  // Stripe puede entregar eventos desordenados: solo se aplica si es más nuevo que el último aplicado
   if (env.DB && obj.customer && event.type === 'customer.subscription.deleted') {
-    await env.DB.prepare('UPDATE licenses SET active = 0 WHERE customer = ?').bind(String(obj.customer)).run();
+    await env.DB.prepare('UPDATE licenses SET active = 0, updated = ? WHERE customer = ? AND updated <= ?').bind(when, String(obj.customer), when).run();
   }
   if (env.DB && obj.customer && event.type === 'customer.subscription.updated') {
     const active = ['active', 'trialing', 'past_due'].includes(obj.status) ? 1 : 0;
-    await env.DB.prepare('UPDATE licenses SET active = ? WHERE customer = ?').bind(active, String(obj.customer)).run();
+    await env.DB.prepare('UPDATE licenses SET active = ?, updated = ? WHERE customer = ? AND updated <= ?').bind(active, when, String(obj.customer), when).run();
   }
   return json({ received: true });
 }

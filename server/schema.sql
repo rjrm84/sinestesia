@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   session_id TEXT    NOT NULL UNIQUE,    -- sesión de Stripe Checkout (cs_…)
   customer   TEXT    NOT NULL DEFAULT '',-- cliente de Stripe (cus_…)
   active     INTEGER NOT NULL DEFAULT 1,
-  created    TEXT    NOT NULL            -- ISO 8601
+  created    TEXT    NOT NULL,           -- ISO 8601
+  updated    INTEGER NOT NULL DEFAULT 0  -- marca de tiempo (Stripe) del último evento aplicado
 );
 CREATE INDEX IF NOT EXISTS licenses_customer ON licenses (customer);
