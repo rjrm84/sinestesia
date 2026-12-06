@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/', 'node_modules/', 'public/samples/', 'scripts/'] },
+  { ignores: ['dist/', 'node_modules/', 'public/samples/', 'scripts/', 'server/node_modules/', 'server/.wrangler/'] },
   js.configs.recommended,
   {
     files: ['src/**/*.js', 'vite.config.js', 'vitest.config.js', 'eslint.config.js', 'test/**/*.{js,mjs}'],
@@ -13,5 +13,7 @@ export default [
     },
   },
   { files: ['vite.config.js', 'vitest.config.js', 'eslint.config.js', 'test/**/*.{js,mjs}'], languageOptions: { globals: { ...globals.node } } },
+  // Servidor (Cloudflare Worker): módulo ES con las globales de un service worker (fetch, Response, crypto…)
+  { files: ['server/src/**/*.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.serviceworker } } },
   { files: ['public/sw.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.serviceworker } } },
 ];

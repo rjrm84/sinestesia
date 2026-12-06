@@ -15,6 +15,7 @@ import { noteColor, chromaColor, rgbCss, NOTE_NAMES_ES } from './paint/notecolor
 import { Recorder, brandedCanvas, storyCard } from './recorder.js';
 import { readChallenge, challengeUrl, dailyChallenge, shareLink, gallery, slug, tabForMode } from './growth.js';
 import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
+import { apiEnabled, apiUrl, health, proActive, license, api, publishImage } from './api.js';
 import { toast } from './robust/toast.js';
 import { installGlobalHandlers } from './robust/handlers.js';
 import { initOfflineBanner } from './robust/online.js';
@@ -30,9 +31,10 @@ installGlobalHandlers(toast);
 initOfflineBanner(toast);
 
 /** Grabador con plan B: si el navegador no puede grabar video, seguimos sin grabar y lo avisamos (queda el PNG). */
+let pro = false; // licencia Pro activa (sin marca de agua, más IA del servidor)
 function makeRecorder(canvas, stream, opts) {
   try {
-    return new Recorder(canvas, stream, opts);
+    return new Recorder(canvas, stream, pro ? { ...opts, brand: false } : opts);
   } catch (err) {
     const reason = canRecordVideo() ? 'No pude arrancar la grabación de video' : 'Este navegador no graba video';
     toast(`${reason}. Sigo igual y al final te dejo el cuadro en PNG y la tarjeta para compartir.`, { kind: 'warn', ms: 9000 });
@@ -86,7 +88,7 @@ function setCanvasFormat(canvas, fmt) {
   canvas.closest('.stage').dataset.format = fmt;
 }
 function pngDownload(containerId, canvas, mode, title) {
-  brandedCanvas(canvas).toBlob((b) => b && addDownload(containerId, b, `sinestesia-${mode}-${stamp()}.png`, `Cuadro PNG${title ? ` «${title}»` : ''}`), 'image/png');
+  (pro ? canvas : brandedCanvas(canvas)).toBlob((b) => b && addDownload(containerId, b, `sinestesia-${mode}-${stamp()}.png`, `Cuadro PNG${title ? ` «${title}»` : ''}`), 'image/png');
 }
 function setBusy(ids, on) { ids.forEach((id) => { $(id).disabled = on; }); }
 
@@ -142,10 +144,10 @@ dlg.addEventListener('close', () => {
 });
 function syncAiToggles() {
   for (const id of ['music-ai', 'paint-ai']) {
-    $(id).disabled = !settings.hasKey;
-    $(id).checked = settings.hasKey;
-    $(id).closest('label').hidden = !settings.hasKey; // la opción de IA solo aparece si el usuario puso su clave
-    $(`${id}-note`).hidden = settings.hasKey;
+    $(id).disabled = !settings.canUseAI;
+    $(id).checked = settings.canUseAI;
+    $(id).closest('label').hidden = !settings.canUseAI; // la opción de IA aparece con clave propia o con la IA del servidor
+    $(`${id}-note`).hidden = settings.canUseAI;
   }
 }
 syncAiToggles();
@@ -475,7 +477,10 @@ async function finishEmotion(signed, { quiet = false } = {}) {
       pngDownload('emo-downloads', eCanvas, emo.id, emo.painter.dir.title);
       if (plaque) storyCard(eCanvas, plaque).toBlob((b) => b && addDownload('emo-downloads', b, `sinestesia-tarjeta-${emo.id}-${stamp()}.png`, 'Tarjeta 9:16 PNG'), 'image/png');
     }
-    if (signed && emo.painter) { gallery.add({ canvas: eCanvas, title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl() }); renderGallery(); }
+    if (signed && emo.painter) {
+      gallery.add({ canvas: eCanvas, title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl() }); renderGallery();
+      offerPublish('emo-downloads', eCanvas, { title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl(), emotion: emo.id, movement: $('emo-movement').value || '' });
+    }
     if (!quiet) status(signed ? `Listo: «${emo.painter?.dir.title}». Descargalo o compartilo.` : 'Detenido.');
   } finally {
     emo.busy = false;
@@ -602,7 +607,7 @@ $('music-analyze').addEventListener('click', async () => {
     Object.assign(direction, { movement: MOVEMENTS[mvId].paint, movementId: mvId, tonic: summary.tonic, tempo: summary.tempo });
     let source = 'Lectura de la señal (sin IA)';
     let aiFailed = false;
-    if ($('music-ai').checked && settings.hasKey) {
+    if ($('music-ai').checked && settings.canUseAI) {
       status('Claude está escuchando y decidiendo qué pintar…', 'busy');
       try {
         const d = await interpretMusic(summary, title);
@@ -725,7 +730,11 @@ async function finishMusic(signed) {
       addDownload('music-downloads', blob, `sinestesia-musica-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
     }
     pngDownload('music-downloads', mCanvas, 'pintura', music.direction?.title);
-    if (signed) { gallery.add({ canvas: mCanvas, title: music.direction?.title, mode: 'musica', url: music.pieceId ? challengeUrl({ mode: 'musica', piece: music.pieceId }) : null }); renderGallery(); }
+    if (signed) {
+      const url = music.pieceId ? challengeUrl({ mode: 'musica', piece: music.pieceId }) : null;
+      gallery.add({ canvas: mCanvas, title: music.direction?.title, mode: 'musica', url }); renderGallery();
+      offerPublish('music-downloads', mCanvas, { title: music.direction?.title, mode: 'musica', url, movement: music.direction?.movementId || '' });
+    }
     status(signed ? `Cuadro terminado y firmado: «${music.direction?.title}».` : 'Detenido.');
   } finally {
     music.busy = false;
@@ -826,7 +835,7 @@ $('paint-analyze').addEventListener('click', async () => {
     let comp = analyzePainting(paint.img);
     let source = 'Lectura de color, luz y bordes (sin IA)';
     let aiFailed = false;
-    if ($('paint-ai').checked && settings.hasKey) {
+    if ($('paint-ai').checked && settings.canUseAI) {
       status('Claude está leyendo el cuadro y componiendo…', 'busy');
       try {
         comp = await readPainting(imageToBase64(paint.img), $('paint-hint').value.trim());
@@ -915,7 +924,11 @@ async function finishPaint(done) {
       const { blob, ext } = await rec.stop();
       addDownload('paint-downloads', blob, `sinestesia-cuadro-${stamp()}.${ext}`, `Video ${ext.toUpperCase()}`);
     }
-    if (done && paint.comp) { gallery.add({ canvas: pCanvas, title: paint.comp.title, mode: 'cuadro', url: paint.artSlug ? challengeUrl({ mode: 'cuadro', art: paint.artSlug, movement: paint.comp.movement }) : null }); renderGallery(); }
+    if (done && paint.comp) {
+      const url = paint.artSlug ? challengeUrl({ mode: 'cuadro', art: paint.artSlug, movement: paint.comp.movement }) : null;
+      gallery.add({ canvas: pCanvas, title: paint.comp.title, mode: 'cuadro', url }); renderGallery();
+      offerPublish('paint-downloads', pCanvas, { title: paint.comp.title, mode: 'cuadro', url, movement: paint.comp.movement || '' });
+    }
     status(done ? 'Fin del recorrido.' : 'Detenido.');
   } finally {
     paint.busy = false;
@@ -1093,6 +1106,132 @@ if (incoming) {
   tap.hidden = false;
   tap.addEventListener('click', () => { tap.hidden = true; ctx(); applyChallenge(incoming, { autoplay: true }); }, { once: true });
   tap.focus();
+}
+
+// =====================================================================
+// SERVIDOR (opcional): IA sin clave propia, galería de la comunidad y Pro
+// Solo se activa si la app se compiló con VITE_API_BASE; si no, nada de esto aparece.
+// =====================================================================
+const server = { gallery: false, next: null };
+
+/** Botón «Publicar en la comunidad» junto a las descargas de una creación. */
+function offerPublish(containerId, canvas, meta) {
+  if (!server.gallery) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'dl publish';
+  b.textContent = 'Publicar en la comunidad ✦';
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Publicando…';
+    try {
+      await api.publish({ ...meta, title: meta.title || 'Sin título', url: meta.url || '', image: publishImage(canvas) });
+      b.textContent = 'Publicado en la comunidad ✓';
+      status('¡Listo! Tu obra ya está en la galería de la comunidad.');
+      loadCommunity();
+    } catch (err) {
+      b.disabled = false;
+      b.textContent = 'Publicar en la comunidad ✦';
+      status(err.message, 'error');
+    }
+  }, { once: false });
+  $(containerId).append(b);
+}
+
+function communityCard(it) {
+  const li = document.createElement('li');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'g-open';
+  const img = document.createElement('img');
+  img.src = apiUrl(it.image); img.alt = ''; img.loading = 'lazy'; img.crossOrigin = 'anonymous';
+  const t = document.createElement('span'); t.className = 'g-t'; t.textContent = it.title;
+  const d = document.createElement('span'); d.className = 'g-d';
+  d.textContent = new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(it.created));
+  open.append(img, t, d);
+  let challenge = null;
+  try { const u = new URL(it.url); if (u.origin === location.origin) challenge = readChallenge(u.search); } catch { /* sin enlace */ }
+  open.setAttribute('aria-label', `${it.title}${challenge ? ', hacer el mismo reto' : ''}`);
+  open.addEventListener('click', () => { if (challenge) { ctx(); applyChallenge(challenge, { autoplay: true }); } else status('Esta obra no trae un reto para repetir.'); });
+  const bar = document.createElement('div');
+  bar.className = 'g-bar';
+  const like = document.createElement('button');
+  like.type = 'button'; like.className = 'g-like';
+  like.textContent = `♥ ${it.likes}`;
+  like.setAttribute('aria-label', `Me gusta (${it.likes})`);
+  like.addEventListener('click', async () => {
+    like.disabled = true;
+    try { const r = await api.vote(it.id, 'like'); like.textContent = `♥ ${r.likes}`; like.setAttribute('aria-label', `Me gusta (${r.likes})`); } catch (err) { status(err.message, 'error'); like.disabled = false; }
+  });
+  const rep = document.createElement('button');
+  rep.type = 'button'; rep.className = 'g-report'; rep.textContent = 'Denunciar';
+  rep.setAttribute('aria-label', `Denunciar «${it.title}»`);
+  rep.addEventListener('click', async () => {
+    if (!confirm('¿Denunciar esta obra por contenido inapropiado? Con varias denuncias se oculta.')) return;
+    try { await api.vote(it.id, 'report'); li.remove(); status('Gracias. La revisaremos.'); } catch (err) { status(err.message, 'error'); }
+  });
+  bar.append(like, rep);
+  li.append(open, bar);
+  return li;
+}
+
+async function loadCommunity(more = false) {
+  if (!server.gallery) return;
+  try {
+    const data = await api.gallery(more ? server.next : undefined);
+    const ul = $('community-list');
+    if (!more) ul.innerHTML = '';
+    data.items.forEach((it) => ul.append(communityCard(it)));
+    server.next = data.next;
+    $('community-more').hidden = !data.next;
+    $('community').hidden = !ul.children.length;
+  } catch { /* la galería es un extra: si falla, no molesta */ }
+}
+$('community-more').addEventListener('click', () => loadCommunity(true));
+
+function renderPro() {
+  const b = $('btn-pro');
+  b.textContent = pro ? '✦ Pro' : '✦ Hazte Pro';
+  b.setAttribute('aria-label', pro ? 'Pro activo' : 'Hazte Pro: sin marca de agua y más interpretaciones con IA');
+}
+$('btn-pro').addEventListener('click', async () => {
+  if (pro) { status('Tenés Pro activo: videos sin marca de agua y más interpretaciones con IA. ¡Gracias!'); return; }
+  const b = $('btn-pro');
+  b.disabled = true;
+  try {
+    const { url } = await api.checkout(location.pathname);
+    if (url && new URL(url).origin === 'https://checkout.stripe.com') location.assign(url);
+    else throw new Error('No pude abrir la página de pago.');
+  } catch (err) {
+    status(err.message, 'error');
+  } finally {
+    b.disabled = false;
+  }
+});
+
+if (apiEnabled()) {
+  (async () => {
+    // Vuelta desde Stripe: ?pro=ok&session_id=cs_… → licencia en este dispositivo
+    const q = new URLSearchParams(location.search);
+    if (q.get('pro')) {
+      const sid = q.get('session_id');
+      q.delete('pro'); q.delete('session_id');
+      history.replaceState(null, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`);
+      if (sid) {
+        try { const r = await api.claim(sid); license.set(r.license); status('¡Bienvenido a Pro! Ya no hay marca de agua y tenés más IA.'); } catch (err) { status(err.message, 'error'); }
+      } else status('Pago cancelado. Podés seguir usando Sinestesia gratis.');
+    }
+    const h = await health();
+    settings.serverAI = !!h.ai;
+    syncAiToggles();
+    server.gallery = !!h.gallery;
+    if (h.gallery) loadCommunity();
+    if (h.pro || license.get()) {
+      pro = await proActive();
+      renderPro();
+      $('btn-pro').hidden = false;
+    }
+  })();
 }
 
 // ---------- Limpieza al cerrar o recargar la pestaña: nodos de audio, animaciones, grabadores y URLs ----------

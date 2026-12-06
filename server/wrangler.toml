@@ -1,0 +1,23 @@
+# Configuración del Worker de Sinestesia.
+# Los secretos NO van aquí: se guardan con `npx wrangler secret put NOMBRE` (ver README.md).
+name = "sinestesia-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://rjrm84.github.io,http://localhost:5173"
+FREE_AI_PER_DAY = "3"
+PRO_AI_PER_DAY = "60"
+PUBLISH_PER_DAY = "10"
+# Pon aquí el id del precio mensual que crees en Stripe (price_…); vacío = pagos desactivados
+STRIPE_PRICE_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sinestesia"
+# Sustituye por el id que imprime `npx wrangler d1 create sinestesia`
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "sinestesia-galeria"

@@ -30,6 +30,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          # URL del servidor (server/). Vacía = la app funciona sin servidor, como siempre.
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
       - run: node test/smoke.mjs
       - uses: actions/upload-pages-artifact@v3
         with:

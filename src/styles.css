@@ -1196,3 +1196,12 @@ button.rec10::first-letter { color: #e5604d; }
   .era-line .era .l { font-size: 0.8rem; white-space: nowrap; }
   .era-line .era .y { font-size: 0.7rem; }
 }
+
+/* ---------- Servidor: Pro y galería de la comunidad ---------- */
+.pro-btn { color: var(--gold, #d6a85a); border-color: color-mix(in srgb, var(--gold, #d6a85a) 55%, transparent); }
+.community .g-bar { display: flex; justify-content: space-between; gap: 6px; padding: 0 8px 8px; }
+.community .g-like, .community .g-report { min-height: 36px; padding: 4px 10px; font-size: 0.85rem; border-radius: 999px; }
+.community .g-report { background: transparent; color: var(--muted, #bcae9a); border-color: transparent; }
+.community .g-report:hover { color: var(--ink, #f2e9da); }
+.community li { background: #120f0c; border-radius: 12px; overflow: hidden; }
+.dl.publish { border-style: dashed; }

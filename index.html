@@ -38,6 +38,7 @@
       <div id="emo-now" class="now-playing" aria-hidden="true"><span class="chord"></span><span class="meter"><i></i></span></div>
       <div class="hero-bar">
         <div class="brand"><img src="./icons/icon.svg" alt="" width="28" height="28" /><span>Sinestesia</span></div>
+        <button id="btn-pro" class="ghost small pro-btn" type="button" hidden>✦ Hazte Pro</button>
         <button id="btn-settings" class="ghost small" aria-haspopup="dialog" aria-label="Ajustes">⚙︎</button>
       </div>
       <div class="hero-title">
@@ -207,6 +208,13 @@
     <h2 id="gallery-title">Tu galería</h2>
     <p class="hint small">Tus últimas creaciones, guardadas solo en este dispositivo. Tocá una para repetir el reto.</p>
     <ul id="gallery-list" class="gallery-grid"></ul>
+  </section>
+
+  <section id="community" class="gallery-sec community" aria-labelledby="community-title" hidden>
+    <h2 id="community-title">Galería de la comunidad</h2>
+    <p class="hint small">Lo que pintaron y compusieron otras personas. Tocá una obra para hacer el mismo reto.</p>
+    <ul id="community-list" class="gallery-grid"></ul>
+    <div class="row"><button id="community-more" class="ghost" type="button" hidden>Ver más</button></div>
   </section>
 
   <div id="status" class="status" role="status"></div>

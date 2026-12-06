@@ -98,6 +98,14 @@ Cada push a `main` compila y publica en **GitHub Pages** (`.github/workflows/dep
 
 El service worker se versiona solo: el nombre de la caché sale del hash del build, así que cada versión limpia las cachés viejas al activarse.
 
+## Servidor opcional: IA sin clave, galería de la comunidad y Pro
+
+La carpeta [`server/`](server/README.md) contiene un Cloudflare Worker que añade tres cosas: interpretaciones con
+Claude sin que cada persona ponga su clave (con cuota diaria), una galería pública donde publicar, dar «me gusta» y
+denunciar, y la suscripción **Pro** con Stripe (sin marca de agua y más IA). Es opcional: si la app se compila sin la
+variable `VITE_API_BASE`, todo eso queda oculto y Sinestesia funciona como siempre. Los pasos para ponerlo en línea
+con tus cuentas de Cloudflare y Stripe están en [`server/README.md`](server/README.md).
+
 ## Estructura
 
 ```

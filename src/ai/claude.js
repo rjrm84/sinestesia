@@ -7,6 +7,7 @@ import { STYLE_NAMES } from '../paint/painter.js';
 import { EMOTION_IDS } from '../compose/emotion.js';
 import { MOVEMENT_IDS } from '../compose/movements.js';
 import { friendlyError, redact } from '../robust/messages.js';
+import { API_BASE, license } from '../api.js';
 
 const KEY = 'sinestesia.apiKey';
 const MODEL = 'sinestesia.model';
@@ -32,9 +33,21 @@ export const settings = {
   get model() { return store.get(MODEL) || MODELS[0][0]; },
   set model(v) { store.set(MODEL, v); },
   get hasKey() { return !!this.apiKey; },
+  // IA del servidor de Sinestesia (sin clave propia): se activa cuando /api/health dice ai: true
+  serverAI: false,
+  get canUseAI() { return this.hasKey || (this.serverAI && !!API_BASE); },
+  get viaServer() { return !this.hasKey && this.serverAI && !!API_BASE; },
 };
 
 function client() {
+  if (settings.viaServer) {
+    // Intermediario: la clave real vive en el servidor; aquí solo viaja la licencia Pro (si hay)
+    const lic = license.get();
+    return new Anthropic({
+      apiKey: 'servidor-sinestesia', baseURL: `${API_BASE}/api/anthropic`, dangerouslyAllowBrowser: true, maxRetries: 1,
+      defaultHeaders: lic ? { 'x-sinestesia-license': lic } : {},
+    });
+  }
   return new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
 }
 
@@ -131,7 +144,7 @@ async function ask(content, schema, system) {
 export function describeError(err) {
   let msg;
   if (err instanceof Anthropic.AuthenticationError) msg = 'La clave API no es válida.';
-  else if (err instanceof Anthropic.RateLimitError) msg = 'Límite de uso alcanzado; espera un momento.';
+  else if (err instanceof Anthropic.RateLimitError) msg = (settings.viaServer && err.error?.error?.message) || 'Límite de uso alcanzado; espera un momento.';
   else if (err instanceof Anthropic.APIConnectionError) msg = 'Sin conexión con la API de Claude.';
   else if (err instanceof Anthropic.APIError) msg = `Error de la API (${err.status ?? '?'}): ${err.message}`;
   else if (err?.name === 'EncodingError' || /decode/i.test(err?.message || '')) msg = friendlyError(err);
