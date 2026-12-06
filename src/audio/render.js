@@ -4,6 +4,7 @@
 import { SampleBank, SampledOrchestra, requestsFor } from './sampler.js';
 import { Orchestra } from './orchestra.js';
 import { schedule } from '../compose/emotion.js';
+import { scheduleFx } from './fx.js';
 
 export const RENDER_RATE = 44100; // calidad completa: las muestras grabadas conservan su brillo
 const bank = new SampleBank(); // caché global de muestras (se descargan una vez por sesión)
@@ -25,7 +26,9 @@ export async function renderScore(score, { sampleRate = RENDER_RATE, onProgress,
   const seconds = Math.min(150, score.duration + 1.5);
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   const orch = useSamples ? new SampledOrchestra(ctx, bank) : new Orchestra(ctx);
-  schedule(orch, { ...score, events });
+  schedule(orch, { ...score, events: events.filter((e) => e.k !== 'fx') });
+  // Eventos sonoros de la escena (ola, grito, reloj de arena…), a la salida maestra de la orquesta
+  for (const e of events) if (e.k === 'fx') scheduleFx(ctx, orch.out, e, orch.out);
   return normalize(await ctx.startRendering());
 }
 

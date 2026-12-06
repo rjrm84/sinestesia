@@ -2,6 +2,7 @@
 // Muestra la nota que cantas (con su color y un afinador), una estela de notas de ~10 s,
 // el acorde dominante si tocas algo polifónico, el pulso (BPM) y la intensidad (dB),
 // mientras el pintor pinta con lo que oye.
+import { paintFigures } from '../paint/figures.js';
 import { LiveAnalyzer } from '../audio/features.js';
 import { micErrorMessage } from '../robust/messages.js';
 import './live.css';
@@ -425,6 +426,7 @@ export function initLive({
     const now = performance.now();
     const f = S.analyzer.read();
     S.painter.step(f, Math.min(1, (now - S.t0) / 180000)); // 3 min para "terminar"
+    paintFigures(S.painter, f); // figuras que nacen del sonido (Chladni, Lissajous, rulos, bouba/kiki)
 
     const t = now / 1000;
     const p = f.pitch;
