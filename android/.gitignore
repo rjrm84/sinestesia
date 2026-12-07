@@ -1,0 +1,20 @@
+# Nunca subir la clave de firma ni sus contraseñas
+*.keystore
+*.jks
+*.p12
+# Proyecto Android generado por Bubblewrap (se regenera con `bubblewrap update`)
+app/
+gradle/
+build/
+.gradle/
+*.apk
+*.aab
+*.idsig
+gradlew
+gradlew.bat
+build.gradle
+settings.gradle
+gradle.properties
+local.properties
+manifest-checksum.txt
+store_icon.png

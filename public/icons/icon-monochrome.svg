@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icono MONOCROMO (iconos temáticos de Android 13+): solo el canal alfa importa. Zona segura 80 %. -->
+  <g transform="translate(256 256) scale(0.909) translate(-256 -256)" fill="none" stroke="#fff" stroke-linecap="round">
+    <circle cx="256" cy="256" r="166" stroke-width="20"/>
+    <path d="M120 300c40-50 80-50 120 0s80 50 120 0 60-40 72-30" stroke-width="24"/>
+    <path d="M150 220c30-30 60-30 90 0s60 30 90 0" stroke-width="16"/>
+  </g>
+</svg>

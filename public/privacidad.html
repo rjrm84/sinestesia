@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0f0d0b" />
+  <title>Política de privacidad · Sinestesia</title>
+  <meta name="description" content="Qué datos usa Sinestesia, para qué, con quién se comparten y cómo pedir que se borren." />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <style>
+    :root { --night:#14100c; --wall:#1b1611; --line:#3a3028; --ink:#f2e9da; --muted:#bcae9a; --gold:#d6a85a; --gold-hi:#ecc883; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--night); color: var(--ink); font: 400 16px/1.65 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    main { max-width: 760px; margin: 0 auto; padding: clamp(20px, 5vw, 56px) clamp(16px, 4vw, 32px) 64px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    header a { color: var(--ink); text-decoration: none; display: inline-flex; gap: 10px; align-items: center; font: 600 20px/1 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif; }
+    h1, h2 { font-family: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif; font-weight: 600; line-height: 1.15; }
+    h1 { font-size: clamp(32px, 6vw, 46px); margin: 24px 0 4px; }
+    h2 { font-size: 26px; margin: 40px 0 8px; color: var(--gold-hi); border-top: 1px solid var(--line); padding-top: 24px; }
+    h3 { font-size: 17px; margin: 24px 0 4px; }
+    p, li { color: var(--ink); }
+    .meta, small { color: var(--muted); }
+    a { color: var(--gold-hi); text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; border-radius: 4px; }
+    ul { padding-left: 1.2em; }
+    li { margin: 6px 0; }
+    .card { background: var(--wall); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin: 20px 0; }
+    .todo { background: #3b1c1a; color: #ffd9c7; padding: 0 6px; border-radius: 4px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    nav.foot { margin-top: 48px; display: flex; gap: 20px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+<main>
+  <header><a href="./"><img src="./icons/icon.svg" alt="" width="28" height="28" />Sinestesia</a></header>
+  <h1>Política de privacidad</h1>
+  <p class="meta">Vigente desde el 7 de diciembre de 2026 · <a href="#en">English summary</a> · <a href="./terminos.html">Términos de uso</a></p>
+
+  <div class="card">
+    <p><strong>En pocas palabras:</strong> Sinestesia no tiene cuentas, no muestra publicidad y no vende datos. El micrófono se procesa <strong>en tu dispositivo</strong> y nunca se graba en ningún servidor. Solo si usás las funciones con IA se envía una imagen reducida o un resumen numérico del audio a Anthropic para generar la respuesta. Si publicás algo en la galería, esa imagen y su título pasan a ser públicos.</p>
+  </div>
+
+  <h2>1. Quién es responsable</h2>
+  <p>Sinestesia es un proyecto independiente publicado en <a href="https://rjrm84.github.io/sinestesia/">rjrm84.github.io/sinestesia</a> y como app para Android en Google Play. Responsable del tratamiento: <span class="todo">[NOMBRE DEL RESPONSABLE]</span>. Contacto para cualquier consulta de privacidad: <span class="todo">[EMAIL DE CONTACTO]</span>.</p>
+
+  <h2>2. Qué datos se usan y para qué</h2>
+
+  <h3>Micrófono (modo «En vivo»)</h3>
+  <p>Solo se activa cuando tocás «Activar micrófono» y das permiso. El sonido se analiza en tiempo real <strong>dentro de tu dispositivo</strong> (volumen, tono, ritmo) para mover el pincel. No se graba ni se envía a ningún servidor. Si elegís «Grabar», el video resultante se genera en tu dispositivo y solo sale de él si vos lo descargás o lo compartís.</p>
+
+  <h3>Canciones e imágenes que elegís</h3>
+  <p>Los archivos que abrís (una canción, una foto o un cuadro) se procesan en tu dispositivo. No se suben a ningún servidor, salvo en los dos casos que siguen.</p>
+
+  <h3>Funciones con inteligencia artificial (opcionales)</h3>
+  <p>Si activás la lectura con IA («Leer el cuadro» o la lectura de una canción), la app envía a <strong>Anthropic</strong> (proveedor del modelo Claude) únicamente:</p>
+  <ul>
+    <li>una copia reducida de la imagen elegida (JPEG, como máximo 1568 px), o</li>
+    <li>un resumen numérico de la canción (tempo, tonalidad, energía y datos similares calculados en tu dispositivo), y el título si lo escribiste;</li>
+    <li>junto con instrucciones fijas de la app.</li>
+  </ul>
+  <p>Nunca se envía tu voz, el audio original ni datos de identificación. El envío se hace de una de estas dos formas:</p>
+  <ul>
+    <li><strong>Con el servidor de Sinestesia</strong> (cuando está activo): el pedido pasa por nuestro intermediario en Cloudflare, que aplica cuotas diarias y lo reenvía a Anthropic. No guardamos el contenido de la imagen ni la respuesta.</li>
+    <li><strong>Con tu propia clave de Anthropic</strong> (si la cargás en Ajustes): el pedido va directo de tu dispositivo a Anthropic. La clave queda en tu dispositivo (por defecto solo durante la sesión; si marcás «recordar», en el almacenamiento local) y nunca pasa por nuestros servidores.</li>
+  </ul>
+  <p>Anthropic trata esos datos según sus propias condiciones como proveedor de la API: <a href="https://www.anthropic.com/legal/privacy" rel="noopener">anthropic.com/legal/privacy</a>. Según sus condiciones comerciales, los datos enviados por la API no se usan para entrenar modelos.</p>
+
+  <h3>Galería pública (opcional)</h3>
+  <p>Si decidís publicar una creación, se guardan y se muestran a cualquier persona: una imagen pequeña (JPEG), el título que escribas (puede incluir tu firma), el modo, la emoción, el estilo y el enlace del reto. <strong>No escribas datos personales en el título.</strong> Cualquiera puede denunciar una obra; con tres denuncias se oculta automáticamente y su imagen se borra, y además revisamos las denuncias a mano. Para pedir que se borre una obra tuya escribinos a <span class="todo">[EMAIL DE CONTACTO]</span> con el enlace o el número de la obra.</p>
+
+  <h3>Cuotas, «me gusta» y denuncias</h3>
+  <p>Para limitar abusos (cuántas veces por día se usa la IA o se publica, y que cada persona vote una sola vez) el servidor calcula un <strong>hash con sal</strong> de tu dirección IP (en IPv6, solo del prefijo /64). <strong>La IP en sí no se guarda</strong>; solo ese identificador seudónimo y contadores diarios, que se conservan como máximo 30 días. Los votos se guardan con ese mismo identificador para evitar duplicados.</p>
+
+  <h3>Datos guardados en tu dispositivo</h3>
+  <p>La app usa el almacenamiento local del navegador (<em>localStorage</em> y <em>sessionStorage</em>) y la caché del <em>service worker</em> para: tus ajustes, tu firma, tus creaciones recientes, la licencia Pro si la tenés, tu clave de API si elegiste recordarla y los archivos de la app para que funcione sin conexión. No son cookies de seguimiento. Podés borrarlos en cualquier momento desde los ajustes de tu navegador o, en Android, en Ajustes → Apps → Sinestesia → Almacenamiento → Borrar datos.</p>
+
+  <h3>Pagos (solo en la web)</h3>
+  <p>En la versión web, «Pro» se paga con <strong>Stripe</strong>. Stripe recibe tus datos de pago directamente; nosotros solo recibimos un identificador de la compra y de cliente para activar tu licencia. Política de Stripe: <a href="https://stripe.com/privacy" rel="noopener">stripe.com/privacy</a>. La app de Google Play no vende nada dentro de la app.</p>
+
+  <h3>Recursos de terceros que se descargan</h3>
+  <p>Para funcionar, la app descarga recursos públicos y, al hacerlo, esos servidores ven tu dirección IP como en cualquier visita web: las tipografías de Google Fonts, las obras de dominio público de Wikimedia Commons, los sonidos de instrumentos (gleitz.github.io) y el propio alojamiento (GitHub Pages). Ninguno de ellos recibe tus creaciones.</p>
+
+  <h2>3. Lo que no hacemos</h2>
+  <ul>
+    <li>No hay cuentas, ni registro, ni inicio de sesión.</li>
+    <li>No hay publicidad ni SDK de analítica o rastreo.</li>
+    <li>No vendemos ni alquilamos datos, ni los usamos para crear perfiles.</li>
+    <li>No accedemos a tus contactos, ubicación, fotos (salvo la que elijas abrir) ni a otros datos del teléfono.</li>
+  </ul>
+
+  <h2>4. Con quién se comparten</h2>
+  <table>
+    <thead><tr><th>Proveedor</th><th>Qué recibe</th><th>Cuándo</th></tr></thead>
+    <tbody>
+      <tr><td>Anthropic</td><td>Imagen reducida o resumen numérico del audio + instrucciones</td><td>Solo si usás la IA</td></tr>
+      <tr><td>Cloudflare</td><td>Pedidos al servidor (IA, galería, votos); aloja la galería</td><td>Si el servidor está activo</td></tr>
+      <tr><td>Stripe</td><td>Datos de pago</td><td>Solo si comprás Pro en la web</td></tr>
+      <tr><td>GitHub Pages, Google Fonts, Wikimedia, gleitz.github.io</td><td>Pedido de archivos públicos (ven tu IP)</td><td>Al usar la app</td></tr>
+    </tbody>
+  </table>
+  <p>Todos los envíos viajan cifrados (HTTPS/TLS). Solo entregaremos datos a una autoridad si la ley nos obliga.</p>
+
+  <h2>5. Tus derechos</h2>
+  <p>Podés pedir acceso, corrección, borrado u oposición escribiendo a <span class="todo">[EMAIL DE CONTACTO]</span>. Como no hay cuentas, lo único que podemos vincular a vos es lo que publicaste en la galería (indicá la obra) o una licencia Pro (indicá el correo con el que pagaste). Respondemos en un plazo máximo de 30 días. Si estás en la Unión Europea, también podés reclamar ante tu autoridad de protección de datos.</p>
+
+  <h2>6. Menores</h2>
+  <p>Sinestesia es apta para todo público, pero no está dirigida a menores de 13 años. La publicación en la galería y la compra de Pro requieren tener al menos 16 años o el permiso de una persona adulta responsable. Si creés que un menor publicó datos personales, escribinos y lo borraremos.</p>
+
+  <h2>7. Cambios</h2>
+  <p>Si esta política cambia, publicaremos la nueva versión en esta misma dirección con su fecha. Los cambios importantes se avisarán en la app.</p>
+
+  <h2 id="en" lang="en">English summary</h2>
+  <div lang="en">
+    <p>Sinestesia has no accounts, no ads and no tracking SDKs, and never sells data. Microphone audio is analysed <strong>on your device</strong> and is never recorded or uploaded. Only if you use the optional AI features, a downscaled image or a numeric summary of the song (tempo, key, energy) is sent to Anthropic (Claude API), either through our Cloudflare proxy (which applies daily quotas and stores no content) or directly with your own API key, which stays on your device. Gallery posts (small image, title, mode, emotion, style, challenge link) are public; anyone can report them and three reports hide and delete them automatically. To enforce quotas and one vote per person the server stores a salted hash of your IP (never the IP itself) and daily counters kept for at most 30 days. Settings, signature, recent creations, Pro licence and offline files live in your browser storage. Pro is sold only on the web, through Stripe; the Google Play app sells nothing in-app. Third-party hosts that serve public files (GitHub Pages, Google Fonts, Wikimedia Commons, gleitz.github.io) see your IP address. All traffic uses HTTPS. Not directed at children under 13. Contact: <span class="todo">[EMAIL DE CONTACTO]</span>.</p>
+  </div>
+
+  <nav class="foot"><a href="./">← Volver a Sinestesia</a><a href="./terminos.html">Términos de uso</a></nav>
+</main>
+</body>
+</html>

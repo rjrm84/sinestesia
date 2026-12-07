@@ -5,39 +5,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { ELEMENTS } from '../paint/scene.js';
 import { STYLE_NAMES } from '../paint/painter.js';
 import { EMOTION_IDS } from '../compose/emotion.js';
-import { MOVEMENT_IDS } from '../compose/movements.js';
-import { friendlyError, redact } from '../robust/messages.js';
+import { MOVEMENT_IDS, GENRE_IDS, GENRES, movementForGenre } from '../compose/movements.js';
+import { redact } from '../robust/messages.js';
 import { API_BASE, license } from '../api.js';
+import { settings, describeLocalError } from './settings.js';
 
-const KEY = 'sinestesia.apiKey';
-const MODEL = 'sinestesia.model';
-export const MODELS = [
-  ['claude-opus-5-5', 'Claude Opus 5.5 (recomendado)'],
-  ['claude-sonnet-5-5', 'Claude Sonnet 5.5'],
-  ['claude-haiku-5-5', 'Claude Haiku 5.5 (económico)'],
-];
-
-const store = {
-  get(k, area = localStorage) { try { return area.getItem(k) || ''; } catch { return ''; } },
-  set(k, v, area = localStorage) { try { v ? area.setItem(k, v) : area.removeItem(k); } catch { /* modo privado */ } },
-};
-export const settings = {
-  // Por defecto la clave vive solo en la pestaña (sessionStorage); "recordar" la pasa a localStorage.
-  get apiKey() { return store.get(KEY, sessionStorage) || store.get(KEY); },
-  get remember() { return !!store.get(KEY); },
-  setApiKey(v, remember) {
-    const key = String(v || '').trim();
-    store.set(KEY, remember ? key : '');
-    store.set(KEY, remember ? '' : key, sessionStorage);
-  },
-  get model() { return store.get(MODEL) || MODELS[0][0]; },
-  set model(v) { store.set(MODEL, v); },
-  get hasKey() { return !!this.apiKey; },
-  // IA del servidor de Sinestesia (sin clave propia): se activa cuando /api/health dice ai: true
-  serverAI: false,
-  get canUseAI() { return this.hasKey || (this.serverAI && !!API_BASE); },
-  get viaServer() { return !this.hasKey && this.serverAI && !!API_BASE; },
-};
+export { settings, MODELS, describeLocalError } from './settings.js';
 
 function client() {
   if (settings.viaServer) {
@@ -52,17 +25,19 @@ function client() {
 }
 
 const HEX = { type: 'string', description: 'Color hexadecimal #rrggbb' };
+const GENRE_LIST = GENRE_IDS.map((g) => `${g} (${GENRES[g].label})`).join(', ');
 
 const DIRECTION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'feeling', 'interpretation', 'style', 'movement', 'palette', 'horizon', 'elements', 'turbulence', 'captions'],
+  required: ['title', 'feeling', 'interpretation', 'style', 'movement', 'genre', 'palette', 'horizon', 'elements', 'turbulence', 'captions'],
   properties: {
     title: { type: 'string', description: 'Título poético del cuadro' },
     feeling: { type: 'string', description: 'La emoción central en 2-4 palabras' },
     interpretation: { type: 'string', description: 'Qué siente la IA al escuchar y por qué pinta esto (3-5 frases, primera persona)' },
     style: { type: 'string', enum: STYLE_NAMES },
     movement: { type: 'string', enum: MOVEMENT_IDS, description: 'Movimiento pictórico que mejor corresponde a esta música (época/estilo de la pieza o su carácter)' },
+    genre: { type: 'string', enum: GENRE_IDS, description: `Género musical que escuchas (no la época): ${GENRE_LIST}` },
     palette: {
       type: 'array', items: HEX,
       description: 'Exactamente 5 colores. Orden: cielo alto, cielo bajo, suelo, profundidad/sombra, luz/acento',
@@ -84,11 +59,15 @@ const DIRECTION_SCHEMA = {
 const COMPOSITION_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'reading', 'movement', 'tempo', 'key', 'mode', 'instrument', 'scenes'],
+  required: ['title', 'reading', 'movement', 'genre', 'tempo', 'key', 'mode', 'instrument', 'scenes'],
   properties: {
     title: { type: 'string', description: 'Título de la pieza musical' },
     reading: { type: 'string', description: 'Lectura del cuadro y por qué suena así (3-6 frases, primera persona)' },
-    movement: { type: 'string', enum: MOVEMENT_IDS, description: 'Movimiento artístico de la obra (gótico, renacimiento, barroco…): la música se tocará en el lenguaje de esa época' },
+    movement: { type: 'string', enum: MOVEMENT_IDS, description: 'Movimiento artístico de la obra (gótico, renacimiento, barroco…): su época pictórica' },
+    genre: {
+      type: 'string', enum: GENRE_IDS,
+      description: `Género musical con que debe sonar el cuadro según lo que se VE (color, luz, líneas, tema, personas), no solo su época: ${GENRE_LIST}. «clasica» se toca en el lenguaje de la época pictórica`,
+    },
     tempo: { type: 'integer', description: 'BPM entre 40 y 160' },
     key: { type: 'string', description: 'Tonalidad, p. ej. "Re menor"' },
     mode: { type: 'string', enum: ['major', 'minor'] },
@@ -147,8 +126,7 @@ export function describeError(err) {
   else if (err instanceof Anthropic.RateLimitError) msg = (settings.viaServer && err.error?.error?.message) || 'Límite de uso alcanzado; espera un momento.';
   else if (err instanceof Anthropic.APIConnectionError) msg = 'Sin conexión con la API de Claude.';
   else if (err instanceof Anthropic.APIError) msg = `Error de la API (${err.status ?? '?'}): ${err.message}`;
-  else if (err?.name === 'EncodingError' || /decode/i.test(err?.message || '')) msg = friendlyError(err);
-  else msg = err?.message || String(err);
+  else return describeLocalError(err);
   return redact(msg); // nunca mostrar la clave en pantalla
 }
 
@@ -157,7 +135,9 @@ const PAINTER_SYSTEM =
   '(tonalidad, tempo, curvas de energía y brillo, emoción estimada) y, si te lo dan, su título. ' +
   'Si reconoces la obra, usa lo que sabes de ella y de su contexto, pero deja que los datos acústicos guíen el color y el gesto. ' +
   'Decide qué cuadro pintarías y descríbelo con el esquema pedido. Escribe en español, con voz poética pero concreta. ' +
-  'Haz que los subtítulos sigan la curva de energía de la canción.';
+  'Haz que los subtítulos sigan la curva de energía de la canción. ' +
+  'Indica además el género musical que escuchas (genre) por lo que suena —pulso, timbres, energía, ritmo—, no por la época: ' +
+  'un tema de k-pop, reguetón, metal o lo-fi es ese género aunque el movimiento pictórico que elijas sea otro.';
 
 export async function interpretMusic(summary, title) {
   const content = [
@@ -175,6 +155,7 @@ export async function interpretMusic(summary, title) {
   dir.captions = (dir.captions || [])
     .map((c) => ({ at: Math.max(0, Math.min(1, Number(c.at) || 0)), text: String(c.text) }))
     .sort((a, b) => a.at - b.at);
+  if (!GENRES[dir.genre]) delete dir.genre; // id de GENRE_IDS; su movimiento musical: movementForGenre(dir.genre, dir.movement)
   return dir;
 }
 
@@ -184,7 +165,12 @@ const COMPOSER_SYSTEM =
   'una región concreta (bbox normalizado preciso sobre la figura u objeto), con acordes que expresen lo que ves. ' +
   'Ordena las escenas como un relato visual con arco dramático: presentación, tensión creciente, un clímax claro y un desenlace. ' +
   'Elige los acordes por emoción: tristeza con bajos descendentes y 6ª menor; incertidumbre con sus2/sus4, tritono y m7b5; ' +
-  'miedo con bII y disminuidos; alegría y euforia con I–V–vi–IV y bVII; amor con maj7 y ii–V–I. Escribe en español.';
+  'miedo con bII y disminuidos; alegría y euforia con I–V–vi–IV y bVII; amor con maj7 y ii–V–I. ' +
+  'Elige también el género musical (genre) por lo que VES, no solo por la época: colores saturados y brillantes con mucho contraste → kpop; ' +
+  'líneas diagonales y energía cruda → rock; oscuridad, textura áspera y violencia → metal; escena urbana, oscura y de pocos colores → hiphop; ' +
+  'calor tropical, baile y simetría → reggaeton; neón magenta/cian o noche saturada → electronica; interiores en ámbar, bares, color libre e improvisado → jazz; ' +
+  'equilibrio, sobriedad y gran rango de luces → clasica (en el lenguaje de su época); pastel suave, quietud y bordes blandos → lofi; campo, tierra y horizonte → folk. ' +
+  'Si eliges un género que no es clasica, la música se tocará en ese género y los acordes deben encajar con él. Escribe en español.';
 
 export async function readPainting(base64Jpeg, hint) {
   const comp = await ask(
@@ -206,5 +192,11 @@ export async function readPainting(base64Jpeg, hint) {
     };
   });
   if (!comp.scenes.length) throw new Error('Claude no devolvió escenas utilizables.');
+  // El género manda sobre cómo suena: movement pasa a ser el movimiento MUSICAL; la época pictórica queda en era
+  if (GENRES[comp.genre]) {
+    comp.era = comp.movement;
+    comp.movement = movementForGenre(comp.genre, comp.movement) || comp.movement;
+    comp.genre = { id: comp.genre, label: GENRES[comp.genre].label };
+  } else delete comp.genre;
   return comp;
 }

@@ -1,0 +1,61 @@
+{
+  "packageId": "io.github.rjrm84.sinestesia",
+  "host": "rjrm84.github.io",
+  "name": "Sinestesia",
+  "launcherName": "Sinestesia",
+  "display": "standalone",
+  "displayOverride": ["standalone", "minimal-ui"],
+  "orientation": "default",
+  "themeColor": "#0F0D0B",
+  "themeColorDark": "#0F0D0B",
+  "navigationColor": "#0F0D0B",
+  "navigationColorDark": "#0F0D0B",
+  "navigationDividerColor": "#0F0D0B",
+  "navigationDividerColorDark": "#0F0D0B",
+  "backgroundColor": "#0F0D0B",
+  "enableNotifications": false,
+  "startUrl": "/sinestesia/?source=twa",
+  "iconUrl": "https://rjrm84.github.io/sinestesia/icons/icon-512.png",
+  "maskableIconUrl": "https://rjrm84.github.io/sinestesia/icons/icon-maskable-512.png",
+  "monochromeIconUrl": "https://rjrm84.github.io/sinestesia/icons/icon-monochrome-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "sinestesia-upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Pintar una emoción",
+      "shortName": "Emoción",
+      "url": "https://rjrm84.github.io/sinestesia/?modo=emocion&source=twa",
+      "chosenIconUrl": "https://rjrm84.github.io/sinestesia/icons/shortcuts/emocion-96.png"
+    },
+    {
+      "name": "Hacer sonar un cuadro",
+      "shortName": "Cuadro",
+      "url": "https://rjrm84.github.io/sinestesia/?modo=cuadro&source=twa",
+      "chosenIconUrl": "https://rjrm84.github.io/sinestesia/icons/shortcuts/cuadro-96.png"
+    },
+    {
+      "name": "Pintar con el micrófono",
+      "shortName": "Micrófono",
+      "url": "https://rjrm84.github.io/sinestesia/?modo=vivo&source=twa",
+      "chosenIconUrl": "https://rjrm84.github.io/sinestesia/icons/shortcuts/vivo-96.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://rjrm84.github.io/sinestesia/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://rjrm84.github.io/sinestesia/",
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

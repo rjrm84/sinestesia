@@ -277,3 +277,8 @@
 @container (max-width: 320px) {
   .live-stats { grid-template-columns: 1fr; }
 }
+
+/* Género detectado: ocupa toda la fila bajo pulso e intensidad, con el color del género */
+.live-stat.live-genre { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.live-stat.live-genre .live-stat-value b { font-family: var(--serif); font-size: 1.5rem; }
+.live-genre-auto { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); min-height: 44px; }

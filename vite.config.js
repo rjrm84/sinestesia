@@ -43,12 +43,16 @@ const swPlugin = {
     if (!existsSync(swPath)) return;
     const assetsDir = join(dist, 'assets');
     const assets = existsSync(assetsDir) ? readdirSync(assetsDir).filter((f) => /\.(js|css)$/.test(f)).sort() : [];
+    // El SDK de Claude (chunk «claude-…» y sus «node.browser-…») se carga solo al usar la IA, que
+    // necesita red igual: no se precarga (ahorra ~90 KB gzip a quien no usa IA); se cachea al primer uso.
+    const precached = assets.filter((f) => !/^(claude|node\.browser)-/.test(f));
     const html = readFileSync(join(dist, 'index.html'), 'utf8');
     const version = createHash('sha1').update(assets.join('|')).update(html).digest('hex').slice(0, 10);
     let sw = readFileSync(swPath, 'utf8');
     sw = sw.replace(/const CACHE = '[^']*';[^\n]*/, `const CACHE = 'sinestesia-${version}'; // versión generada por el build`);
     sw += `\n// Generado por el build: precarga el JS y el CSS con hash para que la app abra sin conexión.\n`
-      + `self.addEventListener('install', (e) => {\n  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(${JSON.stringify(assets.map((f) => `./assets/${f}`))})).catch(() => {}));\n});\n`;
+      // precache() (definida en public/sw.js) no falla la instalación, pero avisa en consola qué no pudo bajar
+      + `self.addEventListener('install', (e) => {\n  e.waitUntil(precache(CACHE, ${JSON.stringify(precached.map((f) => `./assets/${f}`))}, 'recursos del build'));\n});\n`;
     writeFileSync(swPath, sw);
   },
 };

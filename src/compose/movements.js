@@ -152,8 +152,87 @@ export const MOVEMENTS = {
     progs: { major: [[0, 'add9'], [7, ''], [9, 'm7'], [5, 'maj7']], minor: [[0, 'm'], [8, 'maj7'], [3, ''], [10, '']] },
     why: 'Sintes de estilo analógico (supersaw, pad que respira con el bombo, pluck con eco al puntillo), subgrave y batería electrónica. Cada emoción tiene su pulso: house, trance, techno, half-time, lo-fi, ambient, synthwave, deep, breakbeat o IDM.',
   },
+  // ---------------------------------------------------------------- géneros musicales de hoy
+  // Comparten el "groove": batería y bajo por patrones de 16 semicorcheas (GENRE_FEEL más abajo),
+  // con su textura propia en compose() (emotion.js). `vocal`: instrumento que canta si en el cuadro hay personas.
+  kpop: {
+    band: true, electro: true, groove: true, lead2High: true, modulate: 1, bpmRange: [118, 132], vocal: 'voices',
+    climax: 'supersaw', meter: 4, intro: 'filter', rhythms: [[0.5, 0.5, 0.5, 0.5, 1, 1], [0.75, 0.75, 0.5, 1, 1], [1, 0.5, 0.5, 0.5, 1.5], [0.5, 1, 0.5, 2]], label: 'K-pop', era: '2000–2026', paint: 'popart', emoji: '💖',
+    roles: { pad: 'epad', lead: 'synthlead', lead2: 'supersaw', bass: 'ebass', texInst: 'synthpluck' },
+    texture: 'kpop', mode: { major: 'jonico', minor: 'eolico' }, tempo: 1, perc: 'groove',
+    progs: { major: [[9, 'm7'], [5, 'maj7'], [0, 'add9'], [7, '']], minor: [[0, 'm7'], [8, 'maj7'], [3, ''], [10, '']] },
+    why: 'Pop coreano de producción brillante: pluck de sintetizador en corcheas, bajo de sinte, palmas y batería nítida a 118–132 BPM. Progresión vi–IV–I–V (i–VI–III–VII en menor), un pre-estribillo que sube nota a nota hacia el estribillo con supersaw y, al final, la modulación medio tono arriba.',
+  },
+  hiphop: {
+    band: true, groove: true, bpmRange: [70, 82], vocal: 'voices', finale: 'keys',
+    climax: 'strings', meter: 4, intro: 'keys', rhythms: [[0.75, 0.25, 1, 1, 1], [0.5, 0.5, 1, 2], [1.5, 0.5, 2], [0.25, 0.25, 0.5, 1, 2]], label: 'Hip hop', era: '1979–2026', paint: 'popart', emoji: '🎤',
+    roles: { pad: 'epad', lead: 'piano', lead2: 'synthlead', bass: 'sub808', texInst: 'piano' },
+    texture: 'trap', mode: { major: 'jonico', minor: 'eolico' }, tempo: 1, perc: 'groove',
+    progs: { major: [[0, 'maj7'], [9, 'm7']], minor: [[0, 'm'], [8, '']] },
+    why: 'Bucle de dos acordes (i–VI en menor) que no se mueve: un piano oscuro repite el motivo y el 808 retumba debajo. En lo tenso, trap a medio tiempo con hi-hats en semicorcheas y redobles de fusas; en lo cálido, boom bap con caja seca y swing de caja de ritmos.',
+  },
+  reggaeton: {
+    band: true, electro: true, groove: true, lead2High: true, bpmRange: [90, 98], vocal: 'voices',
+    climax: 'supersaw', meter: 4, intro: 'filter', rhythms: [[0.75, 0.75, 0.5, 0.75, 0.75, 0.5], [1.5, 1.5, 1], [0.75, 0.75, 0.5, 2], [0.5, 0.5, 0.5, 0.5, 2]], label: 'Reguetón', era: '1990–2026', paint: 'postimpresionismo', emoji: '🔥',
+    roles: { pad: 'epad', lead: 'synthlead', lead2: 'supersaw', bass: 'sub808', texInst: 'synthpluck' },
+    texture: 'dembow', mode: { major: 'jonico', minor: 'eolico' }, tempo: 1, perc: 'groove',
+    progs: { major: [[0, ''], [7, ''], [9, 'm'], [5, '']], minor: [[0, 'm'], [8, ''], [3, ''], [10, '']] },
+    why: 'El dembow: bombo en cada negra y caja en el 3-3-2 (tres, tres, dos semicorcheas) a 90–98 BPM, subgrave que empuja con el bombo y plucks que repiten el mismo ritmo cruzado sobre i–VI–III–VII.',
+  },
+  metal: {
+    band: true, groove: true, lead2High: true, bpmRange: [140, 190],
+    climax: 'drive', meter: 4, intro: 'countin', rhythms: [[0.5, 0.5, 0.5, 0.5, 1, 1], [0.25, 0.25, 0.25, 0.25, 1, 2], [1, 1, 2], [0.5, 0.5, 1, 0.5, 0.5, 1]], label: 'Metal', era: '1970–2026', paint: 'expresionismo', emoji: '🤘',
+    roles: { pad: 'none', lead: 'eguitar', lead2: 'drive', bass: 'jbass', texInst: 'drive' },
+    texture: 'riff', mode: { major: 'mixolidio', minor: 'frigio' }, tempo: 1, perc: 'groove',
+    progs: { major: [[0, '5'], [8, '5'], [10, '5'], [0, '5']], minor: [[0, '5'], [1, '5'], [8, '5'], [10, '5']] },
+    why: 'Guitarras con distorsión en apagado de palma (galope de corchea y dos semicorcheas), doble bombo continuo a 140–190 BPM y el roce frigio i–bII; la cadencia épica i–bVI–bVII. Lo triste baja a un doom a medio tiempo, con acordes de quinta que quedan sonando.',
+  },
+  lofi: {
+    band: true, groove: true, bpmRange: [72, 86], vocal: 'vibraphone', finale: 'keys',
+    climax: 'rhodes', meter: 4, intro: 'keys', rhythms: [[1.5, 0.5, 2], [1, 0.5, 0.5, 2], [0.5, 1.5, 1, 1], [3, 1]], label: 'Lo-fi', era: '2010–2026', paint: 'impresionismo', emoji: '☕',
+    roles: { pad: 'none', lead: 'epiano', lead2: 'vibraphone', bass: 'jbass', texInst: 'rhodes' },
+    texture: 'lofi', mode: { major: 'jonico', minor: 'dorico' }, tempo: 1, perc: 'groove',
+    progs: { major: [[0, 'maj7'], [4, '7'], [9, 'm7'], [2, 'm7'], [7, '7']], minor: [[0, 'm9'], [5, 'm7'], [10, '9'], [3, 'maj7']] },
+    why: 'Hip hop para estudiar: piano eléctrico tipo Rhodes con séptimas y novenas (Imaj7–III7–vi7–ii7–V7), batería suave y arrastrada, un poco detrás del pulso, a 72–86 BPM; todo un poco apagado, como una cinta gastada.',
+  },
+  folk: {
+    band: true, groove: true, bpmRange: [84, 124], vocal: 'voices', finale: 'strum',
+    climax: 'strings', meter: 4, intro: 'keys', rhythms: [[1, 0.5, 0.5, 1, 1], [0.5, 0.5, 1, 2], [1.5, 0.5, 1, 1], [1, 1, 2]], label: 'Folk', era: '1930–2026', paint: 'romanticismo', emoji: '🪕',
+    // guitarra acústica: el banco solo tiene la de nailon ('guitar'); mandolina → 'dulcimer' (cuerdas metálicas pulsadas, lo más parecido)
+    roles: { pad: 'none', lead: 'violin', lead2: 'dulcimer', bass: 'contrabass', texInst: 'guitar' },
+    texture: 'strum', mode: { major: 'mixolidio', minor: 'dorico' }, tempo: 1, perc: 'groove',
+    progs: { major: [[0, ''], [7, ''], [9, 'm'], [5, ''], [0, ''], [10, ''], [5, ''], [0, '']], minor: [[0, 'm'], [10, ''], [8, ''], [10, '']] },
+    why: 'Guitarra acústica rasgueada (abajo, abajo-arriba, arriba-abajo-arriba), violín que canta, mandolina en trémolo cuando sube la emoción y contrabajo que alterna fundamental y quinta. I–V–vi–IV y el giro mixolidio I–bVII–IV de las canciones de campo, a 84–124 BPM.',
+  },
 };
 export const MOVEMENT_IDS = Object.keys(MOVEMENTS);
+
+// Géneros musicales que puede "leer" un cuadro (lectura sin IA en image.js y esquema de Claude).
+// movement: movimiento MUSICAL con que suena; 'clasica' no tiene uno fijo: toma la época pictórica del cuadro.
+export const GENRES = {
+  kpop: { label: 'K-pop', emoji: '💖', movement: 'kpop' },
+  rock: { label: 'Rock', emoji: '🎸', movement: 'rock' },
+  metal: { label: 'Metal', emoji: '🤘', movement: 'metal' },
+  hiphop: { label: 'Hip hop', emoji: '🎤', movement: 'hiphop' },
+  reggaeton: { label: 'Reguetón', emoji: '🔥', movement: 'reggaeton' },
+  electronica: { label: 'Electrónica', emoji: '🎛️', movement: 'electronica' },
+  jazz: { label: 'Jazz', emoji: '🎷', movement: 'jazz' },
+  clasica: { label: 'Clásica', emoji: '🎻', movement: null },
+  lofi: { label: 'Lo-fi', emoji: '☕', movement: 'lofi' },
+  folk: { label: 'Folk', emoji: '🪕', movement: 'folk' },
+};
+export const GENRE_IDS = Object.keys(GENRES);
+// Épocas orquestales que valen como "clásica" tal cual; el resto (pop art, géneros de banda) cae en el clasicismo
+const CLASSICAL_ERAS = ['medieval', 'gotico', 'renacimiento', 'barroco', 'rococo', 'neoclasicismo', 'romanticismo', 'impresionismo',
+  'postimpresionismo', 'modernismo', 'expresionismo', 'cubismo', 'surrealismo', 'abstracto', 'ukiyoe', 'minimalismo'];
+/** Movimiento musical de un género (id o { id }); para 'clasica', la época pictórica `era` si es orquestal. */
+export function movementForGenre(genre, era) {
+  const id = typeof genre === 'string' ? genre : genre?.id;
+  const G = GENRES[id];
+  if (!G) return null;
+  if (G.movement) return G.movement;
+  return CLASSICAL_ERAS.includes(era) ? era : 'neoclasicismo';
+}
 
 // Línea de tiempo 1300 → 2026: las nueve épocas que se eligen con los chips (ids de MOVEMENTS)
 export const ERAS = [
@@ -169,11 +248,16 @@ export const ERAS = [
 ];
 export const ERA_IDS = ERAS.map((e) => e.id);
 
-// Sinónimos aceptados en los enlaces (?epoca=clasico, ?epoca=edm…); los ids de siempre siguen valiendo
+// Sinónimos aceptados en los enlaces (?epoca=clasico, ?epoca=edm, ?epoca=k-pop…); los ids de siempre siguen valiendo.
+// 'pop' a secas sigue siendo 'rock' (la época "Rock y pop" de la línea de tiempo); el pop coreano se pide como k-pop.
 const ERA_ALIASES = {
   clasico: 'neoclasicismo', clasica: 'neoclasicismo', clasicismo: 'neoclasicismo', romantico: 'romanticismo',
   romantica: 'romanticismo', impresionista: 'impresionismo', electronico: 'electronica', edm: 'electronica',
   techno: 'electronica', house: 'electronica', 'rock-y-pop': 'rock', pop: 'rock', swing: 'jazz', 'ars-nova': 'medieval',
+  'k-pop': 'kpop', 'pop-coreano': 'kpop', 'hip-hop': 'hiphop', 'hip hop': 'hiphop', rap: 'hiphop', trap: 'hiphop', 'boom-bap': 'hiphop',
+  regueton: 'reggaeton', reggeaton: 'reggaeton', dembow: 'reggaeton', urbano: 'reggaeton',
+  'heavy-metal': 'metal', heavy: 'metal', 'lo-fi': 'lofi', chillhop: 'lofi', 'pop-art': 'popart',
+  'musica-folk': 'folk', country: 'folk', 'folk-rock': 'folk',
 };
 /** Id de época/movimiento válido a partir de un id o sinónimo (o undefined). */
 export function resolveEra(x) {
@@ -215,11 +299,62 @@ const ROCK_FEEL = {
   ira: { label: 'Rock duro', kind: 'drive' }, miedo: { label: 'Half-time pesado', kind: 'half' }, misterio: { label: 'Half-time pesado', kind: 'half' },
   incertidumbre: { label: 'Half-time pesado', kind: 'half' },
 };
+// Géneros de hoy: batería y bajo en patrones de 16 semicorcheas (x = golpe; bajo: x fundamental, o octava, 5 quinta).
+// kickKind/snareKind/hatKind/openKind: golpes de la orquesta (orchestra.js / modern.js). rolls: redobles de hi-hat (trap).
+// kind: variante de la textura del género; fill: golpe del redoble antes del clímax; soft: batería tenue.
+const G = (o) => ({ kickKind: 'ekick', snareKind: 'esnare', hatKind: 'ehat', openKind: 'eopen', open: '', ...o });
+export const GENRE_GROOVES = {
+  kpop: {
+    dance: G({ label: 'K-pop dance', bpm: 126, kick: 'x...x...x...x...', snare: '....x.......x...', snareKind: 'eclap', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', bass: 'x..x..x.x.o...x.', arp: 8, fill: 'eclap' }),
+    crush: G({ label: 'K-pop "girl crush"', bpm: 130, kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.xxx.x.x.xxx.x.', bass: 'x.....x...x.....', bass808: true, rolls: true, arp: 16, fill: 'esnare' }),
+    dark: G({ label: 'K-pop oscuro (medio tiempo)', bpm: 120, kick: 'x.........x.....', snare: '........x.......', hat: 'x.x.x.x.x.x.x.x.', bass: 'x.........x.....', bass808: true, arp: 8, fill: 'esnare' }),
+    rnb: G({ label: 'Pop R&B', bpm: 118, kick: 'x.....x...x.....', snare: '....x.......x...', snareKind: 'eclap', hat: 'x.x.x.x.x.x.x.x.', bass: 'x.....x...x.....', keys: 'rhodes', swing: 0.55, arp: 0, fill: 'eclap' }),
+    ballad: G({ label: 'Balada K-pop', bpm: 118, kick: 'x.....x.........', snare: '........x.......', hat: 'x...x...x...x...', bass: 'x.......x.......', keys: 'rhodes', arp: 0, soft: true, climax: 'strings', fill: 'esnare' }),
+  },
+  hiphop: {
+    trap: G({ label: 'Trap', bpm: 74, kick: 'x.....x...x..x..', snare: '....x.......x...', snareKind: 'eclap', hat: 'xxxxxxxxxxxxxxxx', bass: 'x.....x...x..x..', bass808: true, rolls: true, kind: 'trap', fill: 'esnare' }),
+    drill: G({ label: 'Trap oscuro', bpm: 72, kick: 'x......x..x.....', snare: '........x.......', hat: 'x..x..x.x..x..x.', bass: 'x......x..x.....', bass808: true, rolls: true, kind: 'trap', fill: 'esnare' }),
+    boombap: G({ label: 'Boom bap', bpm: 82, kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..............x.', bass: 'x.......x.x.....', swing: 0.57, kind: 'boombap', fill: 'esnare' }),
+    soul: G({ label: 'Boom bap con soul', bpm: 78, kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', bass: 'x......x..x.....', swing: 0.6, kind: 'boombap', keys: 'rhodes', soft: true, climax: 'rhodes', fill: 'esnare' }),
+  },
+  reggaeton: {
+    perreo: G({ label: 'Dembow', bpm: 96, kick: 'x...x...x...x...', snare: '...x..x....x..x.', hat: 'x.x.x.x.x.x.x.x.', open: '..x.......x.....', bass: 'x...x...x...x...', bass808: true, fill: 'esnare' }),
+    fuerte: G({ label: 'Dembow duro', bpm: 98, kick: 'x...x...x...x...', snare: '...x..x....x..x.', snareKind: 'eclap', hat: 'xxxxxxxxxxxxxxxx', open: '..x...x...x...x.', bass: 'x..xx..xx..xx..x', bass808: true, rolls: true, fill: 'eclap' }),
+    romantico: G({ label: 'Reguetón romántico', bpm: 90, kick: 'x...x...x...x...', snare: '...x..x....x..x.', snareKind: 'rim', hat: 'x...x...x...x...', bass: 'x.......x.......', bass808: true, keys: 'rhodes', soft: true, fill: 'rim' }),
+  },
+  metal: {
+    thrash: G({ label: 'Thrash (doble bombo)', bpm: 180, kickKind: 'rkick', snareKind: 'rsnare', hatKind: 'ride', openKind: 'crash', kick: 'xxxxxxxxxxxxxxxx', snare: '....x.......x...', hat: 'x...x...x...x...', open: 'x...............', bass: 'xxxxxxxxxxxxxxxx', kind: 'gallop' }),
+    heavy: G({ label: 'Heavy metal', bpm: 160, kickKind: 'rkick', snareKind: 'rsnare', hatKind: 'rhat', openKind: 'crash', kick: 'x.xxx.xxx.xxx.xx', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: 'x...............', bass: 'x.xxx.xxx.xxx.xx', kind: 'gallop' }),
+    groove: G({ label: 'Metal a medio tiempo', bpm: 144, kickKind: 'rkick', snareKind: 'rsnare', hatKind: 'rhat', openKind: 'crash', kick: 'x.x.....x.xx....', snare: '........x.......', hat: 'x.x.x.x.x.x.x.x.', bass: 'x.x.....x.xx....', kind: 'chug' }),
+    doom: G({ label: 'Doom', bpm: 140, kickKind: 'rkick', snareKind: 'rsnare', hatKind: 'ride', openKind: 'crash', kick: 'x.........x.....', snare: '........x.......', hat: 'x...x...x...x...', bass: 'x...............', kind: 'doom', soft: true }),
+  },
+  lofi: {
+    chill: G({ fill: 'rim', label: 'Lo-fi', bpm: 80, kick: 'x......x..x.....', snare: '....x.......x...', snareKind: 'rim', hat: 'x.x.x.x.x.x.x.x.', bass: 'x......x..x.....', swing: 0.6, soft: true }),
+    jazzy: G({ fill: 'rim', label: 'Lo-fi jazzy', bpm: 86, kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.xxx.x.x.xxx.x.', bass: 'x.....x.x.......', swing: 0.62, soft: true }),
+    rain: G({ fill: 'rim', label: 'Lo-fi de lluvia', bpm: 72, kick: 'x.........x.....', snare: '....x.......x...', snareKind: 'rim', hat: 'x...x...x...x...', bass: 'x.........x.....', swing: 0.58, soft: true }),
+  },
+  folk: {
+    dance: G({ label: 'Folk de baile', kickKind: 'rkick', snareKind: 'rsnare', hatKind: 'shaker', openKind: 'tabor', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: 'x.......x.......', bass: 'x.......5.......', kind: 'strum', fill: 'tabor' }),
+    walk: G({ label: 'Folk caminando', kickKind: 'rkick', snareKind: 'rim', hatKind: 'shaker', kick: 'x.......x.......', snare: '....x.......x...', hat: '..x...x...x...x.', bass: 'x...5...x...5...', kind: 'strum', soft: true }),
+    ballad: G({ label: 'Balada folk (punteo)', kickKind: 'rkick', snareKind: 'rim', hatKind: 'shaker', kick: 'x...............', snare: '', hat: '....x.......x...', bass: 'x.......5.......', kind: 'pick', soft: true }),
+  },
+};
+const GENRE_FEEL = {
+  kpop: { alegria: 'dance', euforia: 'dance', amor: 'rnb', ira: 'crush', miedo: 'dark', misterio: 'dark', incertidumbre: 'dark', tristeza: 'ballad', calma: 'ballad', nostalgia: 'rnb' },
+  hiphop: { alegria: 'boombap', euforia: 'trap', ira: 'trap', miedo: 'drill', misterio: 'drill', incertidumbre: 'drill', tristeza: 'soul', calma: 'soul', nostalgia: 'soul', amor: 'soul' },
+  reggaeton: { alegria: 'perreo', euforia: 'fuerte', ira: 'fuerte', miedo: 'perreo', misterio: 'perreo', incertidumbre: 'perreo', tristeza: 'romantico', calma: 'romantico', nostalgia: 'romantico', amor: 'romantico' },
+  metal: { ira: 'thrash', euforia: 'heavy', alegria: 'heavy', miedo: 'groove', incertidumbre: 'groove', misterio: 'doom', tristeza: 'doom', calma: 'doom', nostalgia: 'doom', amor: 'groove' },
+  lofi: { alegria: 'jazzy', euforia: 'jazzy', amor: 'chill', nostalgia: 'chill', calma: 'rain', tristeza: 'rain', misterio: 'rain', miedo: 'rain', ira: 'chill', incertidumbre: 'chill' },
+  folk: { alegria: 'dance', euforia: 'dance', ira: 'dance', amor: 'walk', nostalgia: 'walk', incertidumbre: 'walk', miedo: 'walk', tristeza: 'ballad', calma: 'ballad', misterio: 'ballad' },
+};
+
 /** Pulso/estilo de interpretación de una época para una emoción (null si la época no lo define). */
 export function feelFor(movement, emotion) {
   if (movement === 'electronica') return GROOVES[ELECTRO_FEEL[emotion] || 'house'];
   if (movement === 'jazz') return JAZZ_FEEL[emotion] || JAZZ_FEEL.alegria;
   if (movement === 'rock') return ROCK_FEEL[emotion] || ROCK_FEEL.alegria;
+  const gg = GENRE_GROOVES[movement];
+  if (gg) return gg[GENRE_FEEL[movement][emotion]] || Object.values(gg)[0];
   return null;
 }
 
@@ -231,23 +366,32 @@ export const EXTRA_MODES = {
   pentamenor: { name: 'pentatónica menor', steps: [0, 3, 5, 7, 10] },
 };
 
-/** Texto libre (Claude, metadatos) → id de movimiento */
+/**
+ * Texto libre (Claude, metadatos) → id de movimiento. Los géneros musicales van primero
+ * (k-pop antes que pop, hip hop antes que "pop"), y 'pop art' solo con 'pop art|popart|warhol|lichtenstein'.
+ * 'pop' a secas → 'rock' (la época "Rock y pop", igual que ERA_ALIASES.pop).
+ */
 export function movementFromText(text = '') {
   const t = String(text).toLowerCase();
   if (MOVEMENTS[t]) return t;
+  const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (ERA_ALIASES[n.trim()]) return ERA_ALIASES[n.trim()];
   const map = [
+    ['kpop', /\bk-?pop\b|pop coreano|korean pop/], ['popart', /pop[ -]?art|warhol|lichtenstein/],
+    ['hiphop', /hip[ -]?hop|\btrap\b|\brap\b|boom ?bap|drill/], ['reggaeton', /regg?a?e?t[oó]n|reguet|reggeat|dembow|perreo|\blatin[oa]\b|\burbano\b/],
+    ['metal', /\bmetal|thrash|\bdoom\b|heavy/], ['lofi', /lo-?fi\b|chillhop/], ['folk', /\bfolk|country|bluegrass|cancion popular/],
     ['gotico', /g[oó]tic|catedral|bosco|vitral/], ['medieval', /medieval|románic|romanic|bizant/],
     ['renacimiento', /renac|durer|durero|botticelli|leonardo|rafael|bruegel|brueghel/], ['barroco', /barroc|caravaggio|rembrandt|vermeer|velázquez|bach|vivaldi|händel|handel|pachelbel/],
     ['rococo', /rococ|galante/], ['neoclasicismo', /neocl[aá]s|clasicis|mozart|haydn/], ['romanticismo', /rom[aá]ntic|turner|friedrich|chopin|grieg|beethoven/],
     ['postimpresionismo', /postimpres|van gogh|cézanne|cezanne|gauguin/], ['impresionismo', /impres|monet|debussy|ravel|satie|renoir/],
     ['modernismo', /modernis|art nouveau|klimt|secesi/], ['expresionismo', /expres|munch|schiele|schoenberg/],
     ['cubismo', /cubis|picasso|braque|stravinsk/], ['surrealismo', /surreal|dal[ií]|magritte/],
-    ['ukiyoe', /ukiyo|hokusai|hiroshige|japon/], ['popart', /pop ?art|warhol|lichtenstein|\bpop\b/],
+    ['ukiyoe', /ukiyo|hokusai|hiroshige|japon/],
     ['minimalismo', /minimal|rothko|reich|glass/], ['abstracto', /abstrac|kandinsk|pollock|mondrian/],
-    ['jazz', /\bjazz|swing|bebop|\bblues/], ['rock', /\brock\b|punk|grunge|\bmetal\b/],
+    ['jazz', /\bjazz|swing|bebop|\bblues/], ['rock', /\brock\b|punk|grunge|\bpop\b/],
     ['electronica', /electr[oó]nic|techno|\bhouse\b|trance|\bedm\b|synthwave|dubstep/],
   ];
-  for (const [id, re] of map) if (re.test(t)) return id;
+  for (const [id, re] of map) if (re.test(t) || re.test(n)) return id;
   return null;
 }
 

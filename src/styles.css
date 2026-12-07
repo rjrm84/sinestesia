@@ -344,7 +344,7 @@ main { padding: clamp(16px, 3vw, 36px) var(--gutter) 40px; max-width: 1480px; ma
 .hint { color: var(--muted); }
 .hint.small { font-size: 0.84rem; line-height: 1.5; margin-bottom: 4px; }
 
-input[type=text], input[type=password], select {
+input[type=text], input[type=password], select, textarea {
   font: inherit;
   font-size: 1rem; /* evita el zoom de iOS */
   color: var(--ink);
@@ -972,6 +972,8 @@ dialog::backdrop { background: rgba(10, 8, 6, 0.7); backdrop-filter: blur(4px); 
   border-top: 1px solid var(--line-soft);
 }
 .foot a { color: var(--gold-hi); }
+.foot-links { margin-top: 8px; }
+.legal-links a { color: var(--gold-hi); }
 
 /* =====================================================================
    MOVIMIENTO REDUCIDO
@@ -1205,3 +1207,10 @@ button.rec10::first-letter { color: #e5604d; }
 .community .g-report:hover { color: var(--ink, #f2e9da); }
 .community li { background: #120f0c; border-radius: 12px; overflow: hidden; }
 .dl.publish { border-style: dashed; }
+
+/* ---------- Google Play: reportar lecturas de la IA y ocultar obras ---------- */
+.reading .ai-report { margin-top: 10px; min-height: 36px; padding: 4px 12px; font-size: 0.82rem; border-radius: 999px; }
+#report-text { width: 100%; resize: vertical; font: inherit; }
+.community .g-acts { display: flex; gap: 2px; }
+.community .g-hide { min-height: 36px; padding: 4px 10px; font-size: 0.85rem; border-radius: 999px; background: transparent; color: var(--muted, #bcae9a); border-color: transparent; }
+.community .g-hide:hover { color: var(--ink, #f2e9da); }

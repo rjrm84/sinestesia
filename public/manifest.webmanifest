@@ -1,19 +1,58 @@
 {
+  "id": "/sinestesia/",
   "name": "Sinestesia — la música pinta, los cuadros suenan",
   "short_name": "Sinestesia",
-  "description": "Convierte canciones en pinturas y cuadros en música con IA.",
+  "description": "Elegí una emoción: una orquesta la compone y un cuadro al óleo se pinta en vivo. Convertí canciones en pinturas y cuadros en música.",
   "lang": "es",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#0f0d0b",
   "theme_color": "#0f0d0b",
   "categories": ["music", "entertainment", "education"],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-monochrome-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pintar una emoción",
+      "short_name": "Emoción",
+      "description": "Elegí una emoción y escuchá cómo se pinta",
+      "url": "./?modo=emocion",
+      "icons": [{ "src": "icons/shortcuts/emocion-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Hacer sonar un cuadro",
+      "short_name": "Cuadro",
+      "description": "Convertí una pintura en música",
+      "url": "./?modo=cuadro",
+      "icons": [{ "src": "icons/shortcuts/cuadro-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Pintar con el micrófono",
+      "short_name": "Micrófono",
+      "description": "El cuadro se pinta en vivo con lo que oye el micrófono",
+      "url": "./?modo=vivo",
+      "icons": [{ "src": "icons/shortcuts/vivo-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    { "src": "icons/screens/narrow-1-emocion.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Elegí una emoción: la orquesta la compone y el cuadro se pinta en vivo" },
+    { "src": "icons/screens/narrow-2-cuadro.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Hacé sonar obras de dominio público" },
+    { "src": "icons/screens/narrow-3-musica.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Convertí una canción en pintura" },
+    { "src": "icons/screens/narrow-4-vivo.jpg", "sizes": "1080x1920", "type": "image/jpeg", "form_factor": "narrow", "label": "Pintá en vivo con el micrófono" },
+    { "src": "icons/screens/wide-1-emocion.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide", "label": "Elegí una emoción: la orquesta la compone y el cuadro se pinta en vivo" },
+    { "src": "icons/screens/wide-2-cuadro.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide", "label": "Hacé sonar obras de dominio público" },
+    { "src": "icons/screens/wide-3-musica.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide", "label": "Convertí una canción en pintura" },
+    { "src": "icons/screens/wide-4-vivo.jpg", "sizes": "1920x1080", "type": "image/jpeg", "form_factor": "wide", "label": "Pintá en vivo con el micrófono" }
   ]
 }

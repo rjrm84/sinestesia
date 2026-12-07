@@ -12,6 +12,7 @@ import {
   hexToRgb, rgbToHsl, centroid, feathered, greatWave,
 } from './scene.js';
 import { noteColor, chromaColor, hslToRgb, NOTE_NAMES_ES } from './notecolor.js';
+import { GENRES } from '../audio/genre.js';
 
 export { hexToRgb };
 
@@ -626,6 +627,10 @@ function nearestPoly(polys, x, y) {
 
 // =============================================================================================
 
+const NEUTRAL_BRUSH = { speed: 1, length: 1, jitter: 0.5, pulse: 0.8 };
+const GENRE_FADE = 2.5; // s que tarda en asentarse la paleta/pincel de un género nuevo
+const lerpBrush = (a, b, t) => ({ speed: a.speed + (b.speed - a.speed) * t, length: a.length + (b.length - a.length) * t, jitter: a.jitter + (b.jitter - a.jitter) * t, pulse: a.pulse + (b.pulse - a.pulse) * t });
+
 export class Painter {
   constructor(view, direction) {
     this.view = view;
@@ -646,8 +651,19 @@ export class Painter {
 
   setDirection(direction) {
     this.dir = direction;
+    // direction.genre (id de genre.js): su paleta, su pincel y su movimiento pictórico
+    this.genre = GENRES[direction.genre] || null;
+    if (this.genre) {
+      direction.palette = this.genre.palette.slice();
+      direction.movement ||= this.genre.paint;
+    }
     this.palette = (direction.palette || []).map(hexToRgb);
     while (this.palette.length < 5) this.palette.push([128, 128, 160]);
+    this.brush = { ...(this.genre?.brush || NEUTRAL_BRUSH) };
+    this.palFrom = this.palette.map((c) => c.slice());
+    this.brushFrom = { ...this.brush };
+    this.gT = 1;
+    this.underPrev = null;
     this.tonic = tonicOf(direction);
     this.tonicRgb = noteColor(this.tonic, { octave: 3.5, energy: 0.6 });
     this._build();
@@ -667,6 +683,42 @@ export class Painter {
     this.diagAngle = Math.atan2(fy - ly, fx - lx);
   }
 
+  /**
+   * Cambia al género `id` (de genre.js) sin borrar lo pintado: la paleta y el pincel se funden
+   * en ≈2,5 s, el movimiento pictórico pasa al del género y una veladura tenue anuncia el cambio.
+   * @returns {boolean} true si cambió
+   */
+  setGenre(id) {
+    const g = GENRES[id];
+    if (!g || this.genre?.id === id) return false;
+    const t = this.gT;
+    this.palFrom = this.palette.map((c, i) => mixc(this.palFrom[i] || c, c, t));
+    this.brushFrom = lerpBrush(this.brushFrom, this.brush, t);
+    this.palette = g.palette.map(hexToRgb);
+    this.brush = { ...g.brush };
+    this.gT = 0;
+    this.genre = g;
+    Object.assign(this.dir, { genre: id, movement: g.paint, style: g.paint, palette: g.palette.slice() });
+    this.underPrev = this.under;
+    this._build();
+    // veladura del nuevo color: no tapa, entona
+    const c = this.ctx, col = this.palette[Math.floor(rand(0, 4))];
+    const x = rand(0.2, 0.8) * this.W, y = rand(0.2, 0.8) * this.P, r = this.W * 0.7;
+    c.save(); c.globalCompositeOperation = 'soft-light';
+    const gr = c.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, css(col, 0.28)); gr.addColorStop(1, css(col, 0));
+    c.fillStyle = gr; c.fillRect(0, 0, this.W, this.P);
+    c.restore();
+    return true;
+  }
+
+  /** Paleta en transición (del género anterior al actual). */
+  _pal(i) {
+    const k = ((i % 5) + 5) % 5;
+    return this.gT >= 1 ? this.palette[k] : mixc(this.palFrom[k] || this.palette[k], this.palette[k], this.gT);
+  }
+  _brush() { return this.gT >= 1 ? this.brush : lerpBrush(this.brushFrom, this.brush, this.gT); }
+
   /** Cambia el estilo (o el movimiento) de pincelada sin borrar lo ya pintado. */
   setStyle(name) {
     this.dir.style = name;
@@ -685,7 +737,8 @@ export class Painter {
     const g = c.createLinearGradient(0, 0, W * 0.25, H);
     g.addColorStop(0, css(top)); g.addColorStop(1, css(bottom));
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    this.lang.ground?.(this);
+    // con género manda su paleta (p. ej. el fondo claro de la abstracción no va con el EDM oscuro)
+    if (!this.genre) this.lang.ground?.(this);
     // Imprimatura: la composición del movimiento, apenas insinuada
     c.globalAlpha = this.lang.under ?? 0.15;
     c.drawImage(this.underCanvas, 0, 0);
@@ -698,6 +751,9 @@ export class Painter {
     // Estado musical
     this.t = 0;
     this.frame = 0;
+    this.tick = 0;      // fracción de fotograma a 60 Hz acumulada (independiente del refresco)
+    this.melAcc = 0;
+    this.lastStepAt = null;
     this.beats = 0;
     this.objects = 0;
     this.waves = 0;
@@ -769,10 +825,14 @@ export class Painter {
     const xi = Math.max(0, Math.min(this.W - 1, x | 0));
     const yi = Math.max(0, Math.min(this.H - 1, y | 0));
     const i = (yi * this.W + xi) * 4;
-    return [this.under[i], this.under[i + 1], this.under[i + 2]];
+    const u = this.under, c = [u[i], u[i + 1], u[i + 2]];
+    // al cambiar de género, la imprimatura anterior se funde con la nueva
+    if (this.underPrev && this.gT < 1) return mixc([this.underPrev[i], this.underPrev[i + 1], this.underPrev[i + 2]], c, this.gT);
+    return c;
   }
   angle(x, y) {
-    const turb = (this.dir.turbulence ?? 0.5) * (this.lang.turb ?? 0.6);
+    const jit = this.genre ? 0.6 + this._brush().jitter * 0.8 : 1;
+    const turb = (this.dir.turbulence ?? 0.5) * (this.lang.turb ?? 0.6) * jit;
     return noise2(x * 0.004, y * 0.004 + this.t) * TAU * turb;
   }
   swirlAngle(x, y) {
@@ -807,33 +867,46 @@ export class Painter {
   }
 
   /**
-   * Avanza un fotograma.
+   * Avanza un fotograma. Todo se escala con el tiempo real transcurrido (dt), así el cuadro
+   * evoluciona igual a 30, 60 o 120 Hz.
    * @param {object} f rasgos de LiveAnalyzer.read()
    * @param {number} progress 0..1 posición en la canción (o en la sesión)
+   * @param {{ dt?: number, figures?: (ctx: CanvasRenderingContext2D, dt: number) => void }} [opts]
+   *   dt: segundos desde el fotograma anterior (si no, se mide); figures: pinta figuras en el lienzo
+   *   justo antes del único render() del fotograma.
    */
-  step(f, progress) {
+  step(f, progress, opts = {}) {
     f = f || {};
     progress = clamp(Number(progress) || 0, 0, 1);
     const now = performance.now() / 1000;
+    let dt = Number(opts?.dt);
+    if (!(dt >= 0)) dt = this.lastStepAt == null ? 1 / 60 : now - this.lastStepAt;
+    this.lastStepAt = now;
+    dt = clamp(dt, 0, 0.1);
+    const k60 = dt * 60; // fotogramas de 60 Hz que equivale este paso
+    const ema = (a) => 1 - Math.pow(1 - a, k60); // coeficiente por fotograma de 60 Hz → por dt
     const lang = this.lang, ctx = this.ctx;
     const energy = clamp(Number(f.energy) || 0, 0, 1);
-    this.frame++;
+    if (this.gT < 1) { this.gT = Math.min(1, this.gT + dt / GENRE_FADE); if (this.gT >= 1) this.underPrev = null; }
+    const brush = this.genre ? this._brush() : NEUTRAL_BRUSH;
 
     // --- análisis musical suavizado
     const pc0 = Number.isFinite(f.pitchClass) ? ((f.pitchClass % 12) + 12) % 12 : this.tonic;
     const ch = f.chroma && f.chroma.length === 12 ? f.chroma : null;
+    const aS = ema(0.3), aL = ema(0.03);
     for (let i = 0; i < 12; i++) {
       const v = ch ? clamp(ch[i] || 0, 0, 1) : (i === pc0 ? 1 : 0);
-      this.cs[i] = this.cs[i] * 0.7 + v * 0.3;
-      this.cl[i] = this.cl[i] * 0.97 + v * 0.03;
+      this.cs[i] += (v - this.cs[i]) * aS;
+      this.cl[i] += (v - this.cl[i]) * aL;
     }
-    this.es = this.es * 0.8 + energy * 0.2;
-    this.bass = this.bass * 0.9 + (f.bass ?? 0.33) * 0.1;
-    this.treble = this.treble * 0.9 + (f.treble ?? 0.33) * 0.1;
+    this.es += (energy - this.es) * ema(0.2);
+    const a1 = ema(0.1);
+    this.bass += ((f.bass ?? 0.33) - this.bass) * a1;
+    this.treble += ((f.treble ?? 0.33) - this.treble) * a1;
     const pitch = f.pitch && f.pitch.clarity >= 0.55 && Number.isFinite(f.pitch.midi) ? f.pitch : null;
     const octTarget = pitch ? pitch.midi / 12 - 1 : clamp(1 + Math.log2(Math.max(60, f.centroid || 600) / 55), 2, 7);
-    this.oct = this.oct * 0.9 + octTarget * 0.1;
-    if (f.bpm > 0) this.tempo = this.tempo ? this.tempo * 0.95 + f.bpm * 0.05 : f.bpm;
+    this.oct += (octTarget - this.oct) * a1;
+    if (f.bpm > 0) this.tempo = this.tempo ? this.tempo + (f.bpm - this.tempo) * ema(0.05) : f.bpm;
 
     // --- pulso
     const period = this.tempo ? 60 / this.tempo : 0.5;
@@ -844,7 +917,7 @@ export class Painter {
     if (beat) { this.lastBeat = now; this.beats++; }
     const env = Math.exp(-(now - this.lastBeat) / (period * 0.45)); // 1 justo en el pulso, decae entre pulsos
     this.lenK = this.tempo ? clamp(this.tempo / 100, 0.55, 1.9) : 0.8 + this.es * 0.6;
-    this.t += (0.002 + this.es * 0.006) * this.lenK;
+    this.t += (0.002 + this.es * 0.006) * this.lenK * k60 * brush.speed;
 
     // --- cambio de acorde: el fondo se reentona (veladura soft-light del nuevo acorde)
     const top = this._topPcs(2);
@@ -864,11 +937,19 @@ export class Painter {
     // --- pinceladas
     const coarse = 1.7 - progress * 1.2; // de lo grueso a lo fino, como un pintor que detalla
     const silent = energy < 0.03;
-    const count = silent ? 2 : Math.floor((8 + this.es * 55) * (lang.density ?? 1) * (0.45 + 0.55 * env) + (beat ? 25 * (lang.density ?? 1) : 0));
+    // con género, el pulso del pincel decide cuánto depende la densidad del golpe
+    const density = this.genre ? Math.max(0.3, lang.density ?? 1) : (lang.density ?? 1);
+    const pulseK = 0.55 * (this.genre ? brush.pulse / 0.8 : 1);
+    const perFrame = silent ? 2 : (8 + this.es * 55) * density * (1 - pulseK + pulseK * env);
+    let count = perFrame * k60;
+    count = Math.floor(count) + (Math.random() < count % 1 ? 1 : 0);
+    if (beat && !silent) count += Math.round(25 * density * (this.genre ? brush.pulse : 1));
     const regW = [1.8, 1, 0.45], regOct = [-1.3, 0, 1.4];
     const bP = this.bass, tP = this.treble, mP = Math.max(0.05, 1 - bP - tP);
     const mix = lang.mix ?? 0.55;
-    const jit = 10 * (1 - progress * 0.6);
+    const jit = 10 * (1 - progress * 0.6) * (this.genre ? 0.5 + brush.jitter : 1);
+    const lenB = this.genre ? brush.length : 1;
+    const gMix = this.genre ? 0.42 : 0; // cuánto tira la paleta del género
     for (let i = 0; i < count; i++) {
       const r = Math.random() * (bP + mP + tP);
       const reg = r < bP ? 0 : r < bP + mP ? 1 : 2;
@@ -878,17 +959,24 @@ export class Painter {
       const m = {
         x: pos.x, y: pos.y, poly: pos.poly, field: pos.field, reg, pc, e: this.es,
         w: Math.max(1, (lang.width ?? 7) * coarse * (0.55 + this.es * 0.9) * regW[reg] * rand(0.6, 1.3)),
-        len: (lang.len ?? 18) * coarse * this.lenK * (0.6 + this.es) * rand(0.7, 1.3),
+        len: (lang.len ?? 18) * coarse * this.lenK * (0.6 + this.es) * rand(0.7, 1.3) * lenB,
         a: (lang.alpha ?? 0.7) * (0.55 + 0.45 * env) * rand(0.7, 1),
       };
       let col = mixc(this.sample(m.x, m.y), note, mix);
       if (lang.tone) col = lang.tone(this, col, m.x, m.y, m);
+      // la paleta del género va después del tono del movimiento: así dos géneros con el mismo
+      // movimiento (p. ej. K-pop y hip-hop, ambos pop art) no se pintan iguales
+      if (gMix) col = mixc(col, this._pal(pc + reg), gMix);
       m.col = [col[0] + rand(-jit, jit), col[1] + rand(-jit, jit), col[2] + rand(-jit, jit)];
       (MARK[lang.mark] || MARK.flow)(this, m);
     }
 
     // --- melodía: un hilo que cruza el cuadro a la altura de la nota
-    if (pitch && energy > 0.05 && this.frame % (lang.melodyEvery ?? 3) === 0) {
+    const every = lang.melodyEvery ?? 3;
+    this.melAcc += k60; // un hilo cada `every` fotogramas de 60 Hz, a cualquier refresco
+    const melDue = this.melAcc >= every;
+    if (melDue) this.melAcc = Math.min(this.melAcc - every, every);
+    if (pitch && energy > 0.05 && melDue) {
       this.melX += (this.W / ((this.tempo ? period * 16 : 8) * 60)) * (0.6 + this.es) * (lang.melodyEvery ?? 3);
       if (this.melX > this.W * 0.97) this.melX = this.W * 0.03;
       let x = this.melX + rand(-6, 6), y = clamp(this.P * (1 - (pitch.midi - 36) / 60), this.P * 0.04, this.P * 0.96);
@@ -907,14 +995,18 @@ export class Painter {
     // --- gesto en el pulso
     if (beat && !silent) {
       const pcs = this._topPcs(3);
-      const s = { e: this.es, pcs, col: chromaColor(this.cs, { octave: this.oct, energy: Math.max(0.5, this.es) }) };
+      let bcol = chromaColor(this.cs, { octave: this.oct, energy: Math.max(0.5, this.es) });
+      if (gMix) bcol = mixc(bcol, this._pal(this.beats), 0.4);
+      const s = { e: this.es, pcs, col: bcol };
       if (lang.beat) lang.beat(this, s);
       else if (!lang.noSplash && this.es > 0.4) {
         const cx = rand(0, this.W), cy = rand(0, this.P);
         for (let k = 0; k < 14; k++) MARK.dot(this, { x: cx + rand(-40, 40), y: cy + rand(-40, 40), col: noteColor(pcs[k % pcs.length], { octave: this.oct, energy: 1 }), w: rand(2, 9), a: 0.4 });
       }
     }
-    lang.frame?.(this, f);
+    // ganchos por fotograma de 60 Hz (p.frame % N): se llaman tantas veces como fotogramas equivalga dt
+    this.tick += k60;
+    while (this.tick >= 1) { this.tick -= 1; this.frame++; lang.frame?.(this, f); }
 
     this._writeBand(progress, this.cs, energy, beat);
 
@@ -922,7 +1014,8 @@ export class Painter {
     let current = '';
     for (const c of this.dir.captions || []) if (progress >= c.at) current = c.text;
     if (current !== this.caption) { this.caption = current; this.captionAlpha = 0; }
-    this.captionAlpha = Math.min(1, this.captionAlpha + 0.02);
+    this.captionAlpha = Math.min(1, this.captionAlpha + 0.02 * k60);
+    if (typeof opts?.figures === 'function') opts.figures(ctx, dt);
     this.render();
   }
 

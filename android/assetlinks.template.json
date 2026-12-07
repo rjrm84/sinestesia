@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.rjrm84.sinestesia",
+      "sha256_cert_fingerprints": [
+        "REEMPLAZAR:SHA-256_DEL_CERTIFICADO_DE_FIRMA_DE_APPS_DE_PLAY (Play Console → Probar y publicar → Configuración → Integridad de la app → Firma de apps)",
+        "REEMPLAZAR:SHA-256_DE_LA_CLAVE_DE_SUBIDA (opcional: solo para probar el APK local firmado por Bubblewrap; ver `keytool -list -v`)"
+      ]
+    }
+  }
+]

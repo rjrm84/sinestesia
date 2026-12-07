@@ -1,3 +1,5 @@
+// Primero: platform.js lee (y quita) ?source=twa de la URL al cargarse, antes de que nadie más la toque.
+import { canSellDigitalGoods, withoutUpsell } from './platform.js';
 import { analyzeBuffer, LiveAnalyzer } from './audio/features.js';
 import { Painter, STYLE_NAMES } from './paint/painter.js';
 import { OilPainter } from './paint/oil.js';
@@ -9,14 +11,17 @@ import { READINGS } from './library/readings.js';
 import { paintFigures } from './paint/figures.js';
 import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
-import { MOVEMENTS, MOVEMENT_IDS, ERAS, resolveEra, movementFromText, movementOfSummary } from './compose/movements.js';
+import { MOVEMENTS, MOVEMENT_IDS, ERAS, resolveEra, movementFromText, movementOfSummary, movementForGenre, GENRES as MOVEMENT_GENRES } from './compose/movements.js';
+import { GENRES as SIGNAL_GENRES, genreDirection } from './audio/genre.js';
+// Catálogo de géneros para la UI: el de audio/genre.js (con pincel y paleta) y, si faltara un id, el de movements.js
+const GENRES = { ...MOVEMENT_GENRES, ...SIGNAL_GENRES };
 import ARTE from './paint/direccion-arte.json';
 import { ScoreStream } from './audio/stream.js';
 import { initLive } from './ui/live.js';
 import { noteColor, chromaColor, rgbCss, NOTE_NAMES_ES } from './paint/notecolor.js';
 import { Recorder, brandedCanvas, storyCard } from './recorder.js';
-import { readChallenge, challengeUrl, dailyChallenge, shareLink, gallery, slug, tabForMode } from './growth.js';
-import { settings, MODELS, interpretMusic, readPainting, describeError } from './ai/claude.js';
+import { readChallenge, challengeUrl, dailyChallenge, shareLink, gallery, slug, tabForMode, bareMode, terms, hiddenWorks } from './growth.js';
+import { settings, MODELS, describeLocalError } from './ai/settings.js';
 import { apiEnabled, apiUrl, health, proActive, license, api, publishImage } from './api.js';
 import { toast } from './robust/toast.js';
 import { installGlobalHandlers } from './robust/handlers.js';
@@ -24,7 +29,17 @@ import { initOfflineBanner } from './robust/online.js';
 import { registerServiceWorker } from './robust/pwa.js';
 import { canRecordVideo } from './robust/formats.js';
 
+// IA bajo demanda: el SDK de Anthropic (y los esquemas) se descargan solo la primera vez que se usa Claude.
+// Mientras tanto los mensajes de error salen de ai/settings.js (sin SDK); una vez cargado, claude.js los afina.
+let aiModule = null;
+const loadAI = () => import('./ai/claude.js').then((m) => (aiModule = m));
+const describeError = (err) => (aiModule ? aiModule.describeError(err) : describeLocalError(err));
+const interpretMusic = async (...a) => (await loadAI()).interpretMusic(...a);
+const readPainting = async (...a) => (await loadAI()).readPainting(...a);
+
 const $ = (id) => document.getElementById(id);
+/** Correo de contacto (reportes de la IA). Único sitio: reemplazar junto con privacidad.html y terminos.html. */
+const CONTACT_EMAIL = '[EMAIL DE CONTACTO]';
 const FORMATS = { h: [1280, 720], v: [720, 1280], s: [1080, 1080] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -49,6 +64,7 @@ function makeRecorder(canvas, stream, opts) {
 let statusTimer;
 /** info: desaparece a los 6 s · busy: persiste · error: persiste y se anuncia como alerta */
 function status(msg, kind = 'info') {
+  if (!canSellDigitalGoods()) msg = withoutUpsell(msg); // app de Play: ningún mensaje invita a comprar Pro
   const el = $('status');
   el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   el.textContent = '';
@@ -91,6 +107,14 @@ function setCanvasFormat(canvas, fmt) {
 }
 function pngDownload(containerId, canvas, mode, title) {
   (pro ? canvas : brandedCanvas(canvas)).toBlob((b) => b && addDownload(containerId, b, `sinestesia-${mode}-${stamp()}.png`, `Cuadro PNG${title ? ` «${title}»` : ''}`), 'image/png');
+}
+/**
+ * Un fotograma de pintura con las figuras del sonido. Painter las pinta dentro de step(), justo antes
+ * de su único render() (si no, quedarían un fotograma atrás); el óleo no tiene ese gancho y van después.
+ */
+function paintStep(painter, fr, progress) {
+  if (painter instanceof Painter) painter.step(fr, progress, { figures: (_g, dt) => paintFigures(painter, fr, dt) });
+  else { painter.step(fr, progress); paintFigures(painter, fr); }
 }
 function setBusy(ids, on) { ids.forEach((id) => { $(id).disabled = on; }); }
 
@@ -151,6 +175,8 @@ function syncAiToggles() {
     $(id).closest('label').hidden = !settings.canUseAI; // la opción de IA aparece con clave propia o con la IA del servidor
     $(`${id}-note`).hidden = settings.canUseAI;
   }
+  // Con IA disponible, el SDK se precarga en un momento ocioso (sin clave nunca se descarga)
+  if (settings.canUseAI && !aiModule) (window.requestIdleCallback || setTimeout)(() => loadAI().catch(() => {}));
 }
 syncAiToggles();
 
@@ -415,8 +441,7 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
       const p = t / total;
       if (p >= 1) { finishEmotion(true); return; }
       const fr = emo.live.read();
-      emo.painter.step(fr, Math.max(0, p));
-      paintFigures(emo.painter, fr); // figuras que nacen del sonido
+      paintStep(emo.painter, fr, Math.max(0, p)); // con las figuras que nacen del sonido
       const sec = score.timeline.find((x) => t >= x.t && t < x.t + x.dur);
       if (sec) {
         nowEl.querySelector('.chord').textContent = sec.name;
@@ -482,7 +507,7 @@ async function finishEmotion(signed, { quiet = false } = {}) {
       if (plaque) storyCard(eCanvas, plaque).toBlob((b) => b && addDownload('emo-downloads', b, `sinestesia-tarjeta-${emo.id}-${stamp()}.png`, 'Tarjeta 9:16 PNG'), 'image/png');
     }
     if (signed && emo.painter) {
-      gallery.add({ canvas: eCanvas, title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl() }); renderGallery();
+      gallery.add({ canvas: eCanvas, title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl() }); renderGallery(); requestPersistentStorage();
       offerPublish('emo-downloads', eCanvas, { title: emo.painter.dir.title, mode: 'emocion', url: emotionChallengeUrl(), emotion: emo.id, movement: $('emo-movement').value || '' });
     }
     if (!quiet) status(signed ? `Listo: «${emo.painter?.dir.title}». Descargalo o compartilo.` : 'Detenido.');
@@ -607,17 +632,32 @@ $('music-analyze').addEventListener('click', async () => {
     let direction = { ...base, ...emotionDirection(emoId, 0.5 + summary.meanEnergy * 0.5), title: base.title, emotionId: emoId };
     direction.interpretation = `Escucho ${EMOTIONS[emoId].label.toLowerCase()}: ${summary.key}, ${summary.tempo} BPM. ${EMOTIONS[emoId].why}`;
     direction.feeling = `${EMOTIONS[emoId].emoji} ${EMOTIONS[emoId].label}`;
-    const mvId = music.movement || movementOfSummary(summary);
+    // Género detectado (features.js → genre.js): con confianza suficiente decide la dirección pictórica
+    // (paleta, pincel, figuras, subtítulos) y el movimiento; la emoción sigue aportando el ánimo.
+    const genre = genreOf(summary);
+    if (genre?.strong && SIGNAL_GENRES[genre.id]) {
+      const gd = genreDirection(genre.id);
+      direction = { ...direction, ...gd, title: base.title, genreId: genre.id };
+      direction.interpretation = `Escucho ${GENRES[genre.id].label} ${GENRES[genre.id].emoji} con ${EMOTIONS[emoId].label.toLowerCase()}: ${summary.key}, ${summary.tempo} BPM. ${GENRES[genre.id].why}`;
+      direction.feeling = `${GENRES[genre.id].emoji} ${GENRES[genre.id].label} · ${EMOTIONS[emoId].emoji} ${EMOTIONS[emoId].label}`;
+    } else if (genre) direction.genreId = genre.id;
+    // Movimiento SONORO del género (las épocas clásicas caen en la que sugiere la señal); MOVEMENTS[mv].paint pinta
+    const genreMv = genre?.strong ? movementForGenre(genre.id, movementOfSummary(summary)) : null;
+    const mvId = music.movement || genreMv || movementOfSummary(summary);
     Object.assign(direction, { movement: MOVEMENTS[mvId].paint, movementId: mvId, tonic: summary.tonic, tempo: summary.tempo });
     let source = 'Lectura de la señal (sin IA)';
-    let aiFailed = false;
+    let aiFailed = false, fromAI = false;
     if ($('music-ai').checked && settings.canUseAI) {
       status('Claude está escuchando y decidiendo qué pintar…', 'busy');
       try {
         const d = await interpretMusic(summary, title);
-        const mv = movementFromText(d.movement) || direction.movementId;
-        direction = { ...direction, ...d, palette: d.palette.length === 5 ? d.palette : direction.palette, movement: MOVEMENTS[mv].paint, movementId: mv };
+        // Claude manda: su género (si lo dio) decide el movimiento sonoro; su movimiento pictórico, la época
+        const aiEra = movementFromText(d.movement);
+        const aiMv = (d.genre && movementForGenre(d.genre, aiEra)) || aiEra;
+        const mv = music.movement || (MOVEMENTS[aiMv] ? aiMv : direction.movementId);
+        direction = { ...direction, ...d, palette: d.palette.length === 5 ? d.palette : direction.palette, movement: MOVEMENTS[mv].paint, movementId: mv, genreId: GENRES[d.genre] ? d.genre : direction.genreId };
         source = `Interpretación de ${settings.model}`;
+        fromAI = true;
       } catch (err) {
         aiFailed = true;
         status(`IA no disponible: ${describeError(err)}. Uso la lectura de la señal.`, 'error');
@@ -626,7 +666,7 @@ $('music-analyze').addEventListener('click', async () => {
     if (gen !== music.gen) return;
     music.summary = summary;
     music.direction = direction;
-    renderMusicReading(source);
+    renderMusicReading(source, fromAI);
     setCanvasFormat(mCanvas, $('music-format').value);
     music.painter = new Painter(mCanvas, music.direction);
     setBusy(M_BUTTONS, false);
@@ -638,11 +678,59 @@ $('music-analyze').addEventListener('click', async () => {
   }
 });
 
-function renderMusicReading(source) {
+/** Género leído de la señal: { id, label, emoji, confidence, strong } o null si el análisis no lo trae. */
+const GENRE_MIN_CONFIDENCE = 0.2; // por debajo, el género se muestra como «probable» y manda la emoción
+function genreOf(x) {
+  const raw = x?.genre;
+  const g = typeof raw === 'string' ? { id: raw } : raw; // Claude puede darlo como id suelto
+  if (!g || !GENRES[g.id]) return null;
+  // Sin confianza (lectura de Claude): se muestra sin porcentaje y cuenta como firme
+  const confidence = g.confidence == null ? null : Math.max(0, Math.min(1, num(g.confidence)));
+  return { id: g.id, label: g.label || GENRES[g.id].label, emoji: GENRES[g.id].emoji || '🎵', confidence, strong: confidence == null || confidence >= GENRE_MIN_CONFIDENCE };
+}
+const genreChip = (g) => (g ? `<span title="Género detectado">${esc(g.emoji)} ${esc(g.label)}${g.confidence == null ? '' : ` · ${Math.round(g.confidence * 100)}%`}${g.strong ? '' : ' (probable)'}</span>` : '');
+
+// ---------- Reportar lecturas generadas por IA (política de contenido generado por IA de Google Play) ----------
+// Sin servidor: la persona escribe qué pasó y lo manda por correo (mailto) o lo copia.
+let reportCtx = null;
+function aiReportButton(getCtx) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ghost small ai-report';
+  b.textContent = 'Reportar ⚑';
+  b.setAttribute('aria-label', 'Reportar esta lectura generada por IA');
+  b.addEventListener('click', () => {
+    reportCtx = getCtx();
+    $('report-text').value = '';
+    $('report-to').textContent = `Se enviará a ${CONTACT_EMAIL} junto con la lectura reportada.`;
+    $('report-dlg').showModal();
+    $('report-text').focus();
+  });
+  return b;
+}
+function reportBody() {
+  const c = reportCtx || {};
+  const excerpt = String(c.text || '').slice(0, 1200);
+  return `${$('report-text').value.trim() || '(sin comentario)'}\n\n---\nModo: ${c.what || ''}\nFuente: ${c.source || ''}\nTítulo: ${c.title || ''}\nLectura:\n${excerpt}`;
+}
+$('report-dlg').addEventListener('close', async () => {
+  const dlgR = $('report-dlg');
+  const subject = `Sinestesia · reporte de lectura de IA${reportCtx?.what ? ` (${reportCtx.what})` : ''}`;
+  if (dlgR.returnValue === 'mail') {
+    location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(reportBody())}`;
+    status('Gracias por avisar. Se abrió tu app de correo con el reporte.');
+  } else if (dlgR.returnValue === 'copy') {
+    try { await navigator.clipboard.writeText(`Para: ${CONTACT_EMAIL}\nAsunto: ${subject}\n\n${reportBody()}`); status(`Reporte copiado. Pegalo en un correo a ${CONTACT_EMAIL}.`); }
+    catch { status(`No pude copiar. Escribinos a ${CONTACT_EMAIL}.`, 'error'); }
+  }
+  dlgR.returnValue = '';
+});
+
+function renderMusicReading(source, fromAI = false) {
   const s = music.summary, d = music.direction;
   const el = $('music-reading');
   el.innerHTML = `
-    <p class="chips"><span>${esc(s.key)}</span><span>${num(s.tempo)} BPM</span><span>${esc(s.emotion.label)}</span><span>${Math.round(num(s.duration))} s</span><span>${esc(d.style)}</span></p>
+    <p class="chips"><span>${esc(s.key)}</span><span>${num(s.tempo)} BPM</span>${genreChip(genreOf(s))}<span>${esc(s.emotion.label)}</span><span>${Math.round(num(s.duration))} s</span><span>${esc(d.style)}</span></p>
     <h3>${esc(d.title)}</h3>
     <p class="feeling">${esc(d.feeling)}</p>
     <p>${esc(d.interpretation)}</p>
@@ -660,6 +748,7 @@ function renderMusicReading(source) {
     li.append(sw, label);
     ul.append(li);
   }
+  if (fromAI) el.append(aiReportButton(() => ({ what: 'Música → Pintura', source, title: d.title, text: `${d.feeling}\n${d.interpretation}` })));
   el.hidden = false;
   mCanvas.setAttribute('aria-label', `Pintura «${d.title}»`);
   $('music-desc').textContent = `${d.title}. ${d.feeling}. ${d.interpretation} Estilo ${d.style}. Elementos: ${(d.elements || []).join(', ')}.`;
@@ -705,7 +794,13 @@ async function startMusic(record) {
     $('music-stop').disabled = false;
     status(record ? 'Pintando y grabando…' : 'Pintando…', 'busy');
     const loop = () => {
-      if (!mAudio.paused) { const fr = music.live.read(); music.painter.step(fr, mAudio.currentTime / (mAudio.duration || 1)); paintFigures(music.painter, fr); }
+      if (!mAudio.paused) {
+        const fr = music.live.read();
+        // el pincel y las figuras siguen al género (el de Claude si lo dio; si no, el de la señal)
+        const gid = SIGNAL_GENRES[music.direction?.genreId] ? music.direction.genreId : music.summary?.genre?.id;
+        if (gid) fr.genre = gid;
+        paintStep(music.painter, fr, mAudio.currentTime / (mAudio.duration || 1));
+      }
       music.raf = requestAnimationFrame(loop);
     };
     music.raf = requestAnimationFrame(loop);
@@ -736,7 +831,7 @@ async function finishMusic(signed) {
     pngDownload('music-downloads', mCanvas, 'pintura', music.direction?.title);
     if (signed) {
       const url = music.pieceId ? challengeUrl({ mode: 'musica', piece: music.pieceId }) : null;
-      gallery.add({ canvas: mCanvas, title: music.direction?.title, mode: 'musica', url }); renderGallery();
+      gallery.add({ canvas: mCanvas, title: music.direction?.title, mode: 'musica', url }); renderGallery(); requestPersistentStorage();
       offerPublish('music-downloads', mCanvas, { title: music.direction?.title, mode: 'musica', url, movement: music.direction?.movementId || '' });
     }
     status(signed ? `Cuadro terminado y firmado: «${music.direction?.title}».` : 'Detenido.');
@@ -840,22 +935,26 @@ $('paint-analyze').addEventListener('click', async () => {
     const curated = paint.artSlug && READINGS[paint.artSlug];
     let comp = curated ? structuredClone(curated) : analyzePainting(paint.img);
     let source = curated ? 'Lectura de la escena: qué pasa en cada zona del cuadro' : 'Lectura de color, luz y bordes (sin IA)';
-    let aiFailed = false;
+    let aiFailed = false, fromAI = false;
     if (!curated && $('paint-ai').checked && settings.canUseAI) {
       status('Claude está leyendo el cuadro y componiendo…', 'busy');
       try {
         comp = await readPainting(imageToBase64(paint.img), $('paint-hint').value.trim());
         source = `Lectura de ${settings.model}`;
+        fromAI = true;
       } catch (err) {
         aiFailed = true;
         status(`IA no disponible: ${describeError(err)}. Uso la lectura intuitiva.`, 'error');
       }
     }
     if (gen !== paint.gen) return;
-    // época: la de la galería manda; si no, la de Claude; si no, la lectura sin IA
+    // El género leído del cuadro (analyzePainting → comp.genre) solo vale para la lectura sin IA;
+    // las obras curadas y la lectura de Claude traen su propia época.
+    if (curated) { delete comp.genre; delete comp.era; }
+    // época: la de la galería manda; si no, la de Claude; si no, la lectura sin IA (movimiento del género)
     comp.movement = movementFromText(paint.movement || '') || movementFromText(comp.movement || '') || 'romanticismo';
     paint.comp = comp;
-    renderPaintReading(source);
+    renderPaintReading(source, fromAI);
     setBusy(P_BUTTONS, false);
     if (!aiFailed) status(`Composición lista: «${comp.title}», ${comp.scenes.length} escenas.`);
   } catch (err) {
@@ -865,14 +964,15 @@ $('paint-analyze').addEventListener('click', async () => {
   }
 });
 
-function renderPaintReading(source) {
+function renderPaintReading(source, fromAI = false) {
   const c = paint.comp;
   const el = $('paint-reading');
   el.innerHTML = `
-    <p class="chips"><span>${esc(c.key)}</span><span>${num(c.tempo)} BPM</span><span>${esc(c.instrument)}</span><span>${num(c.scenes.length)} escenas</span></p>
+    <p class="chips"><span>${esc(c.key)}</span><span class="bpm">${num(c.tempo)} BPM</span>${genreChip(genreOf(c))}${c.era && MOVEMENTS[c.era] ? `<span title="Época del cuadro">${esc(MOVEMENTS[c.era].emoji)} ${esc(MOVEMENTS[c.era].label)}</span>` : ''}<span>${esc(c.instrument)}</span><span>${num(c.scenes.length)} escenas</span></p>
     <h3>${esc(c.title)}</h3>
     <p>${esc(c.reading)}</p>
     <p class="src">${esc(source)}</p>`;
+  if (fromAI) el.append(aiReportButton(() => ({ what: 'Pintura → Música', source, title: c.title, text: `${c.reading}\n${c.scenes.map((sc) => `${sc.name}: ${sc.description}`).join('\n')}` })));
   el.hidden = false;
   const ol = $('paint-scenes');
   ol.innerHTML = c.scenes.map((s) => `<li><strong>${esc(s.name)}</strong> — ${esc(s.description)}<br><code>${(s.chords || []).map(esc).join(' · ')}</code> <em>${esc(s.mood)}</em></li>`).join('');
@@ -894,8 +994,11 @@ async function startPaint(record) {
   try {
     if (paint.prepared !== paint.comp) {
       status('La orquesta está ensayando la música del cuadro…', 'busy');
-      await paint.tour.prepare(paint.comp, (d, n) => status(`Afinando la orquesta (${MOVEMENTS[paint.comp.movement]?.label || ''}): ${d}/${n} notas grabadas…`, 'busy'));
+      const plan = await paint.tour.prepare(paint.comp, (d, n) => status(`Afinando la orquesta (${MOVEMENTS[paint.comp.movement]?.label || ''}): ${d}/${n} notas grabadas…`, 'busy'));
       paint.prepared = paint.comp;
+      // El recorrido toca al tempo del género/época, no al del análisis: la lectura muestra el que suena
+      const bpmChip = $('paint-reading').querySelector('.bpm');
+      if (bpmChip && Number.isFinite(plan?.score?.tempo)) bpmChip.textContent = `${Math.round(plan.score.tempo)} BPM`;
       if (gen !== paint.gen) { setBusy(['paint-format'], false); return; }
     }
     paint.tour.play(paint.img, paint.comp, {
@@ -932,7 +1035,7 @@ async function finishPaint(done) {
     }
     if (done && paint.comp) {
       const url = paint.artSlug ? challengeUrl({ mode: 'cuadro', art: paint.artSlug, movement: paint.comp.movement }) : null;
-      gallery.add({ canvas: pCanvas, title: paint.comp.title, mode: 'cuadro', url }); renderGallery();
+      gallery.add({ canvas: pCanvas, title: paint.comp.title, mode: 'cuadro', url }); renderGallery(); requestPersistentStorage();
       offerPublish('paint-downloads', pCanvas, { title: paint.comp.title, mode: 'cuadro', url, movement: paint.comp.movement || '' });
     }
     status(done ? 'Fin del recorrido.' : 'Detenido.');
@@ -1098,7 +1201,14 @@ renderGallery();
 
 // Si se abrió con un enlace de reto: el cuadro ya se pinta y un solo toque lo hace sonar
 // (los navegadores exigen un gesto para el audio).
-const incoming = readChallenge();
+// Acceso directo (manifest / app de Android): solo ?modo=… → abre esa pestaña y nada más.
+// Sin «Tocá para empezar», sin sonido y, en «vivo», sin encender el micrófono: lo activa la persona.
+const shortcut = bareMode();
+if (shortcut && shortcut !== 'emocion') { // «emocion» es la portada: ya está a la vista
+  selectTab($(tabForMode(shortcut)));
+  $('main').scrollIntoView({ behavior: 'auto' });
+}
+const incoming = shortcut ? null : readChallenge();
 startIdle(incoming?.mode === 'emocion' && EMOTIONS[incoming.emotion] ? incoming.emotion : EMOTION_IDS[Math.floor(Math.random() * EMOTION_IDS.length)]);
 if (incoming) {
   const tap = $('tap-start');
@@ -1128,6 +1238,11 @@ function offerPublish(containerId, canvas, meta) {
   b.className = 'dl publish';
   b.textContent = 'Publicar en la comunidad ✦';
   b.addEventListener('click', async () => {
+    // Primera publicación: aceptar los términos (contenido generado por usuarios)
+    if (!terms.accepted()) {
+      if (!(await askTerms())) return;
+      terms.accept();
+    }
     b.disabled = true;
     b.textContent = 'Publicando…';
     try {
@@ -1142,6 +1257,15 @@ function offerPublish(containerId, canvas, meta) {
     }
   }, { once: false });
   $(containerId).append(b);
+}
+
+/** Diálogo «Antes de publicar»: resuelve true si la persona toca «Acepto y publico». */
+function askTerms() {
+  const d = $('terms-dlg');
+  return new Promise((resolve) => {
+    d.addEventListener('close', () => { resolve(d.returnValue === 'accept'); d.returnValue = ''; }, { once: true });
+    d.showModal();
+  });
 }
 
 function communityCard(it) {
@@ -1176,7 +1300,19 @@ function communityCard(it) {
     if (!confirm('¿Denunciar esta obra por contenido inapropiado? Con varias denuncias se oculta.')) return;
     try { await api.vote(it.id, 'report'); li.remove(); status('Gracias. La revisaremos.'); } catch (err) { status(err.message, 'error'); }
   });
-  bar.append(like, rep);
+  const hide = document.createElement('button');
+  hide.type = 'button'; hide.className = 'g-hide'; hide.textContent = 'Ocultar';
+  hide.setAttribute('aria-label', `Ocultar esta obra («${it.title}») en este dispositivo`);
+  hide.addEventListener('click', () => {
+    hiddenWorks.add(it.id);
+    li.remove();
+    if (!$('community-list').children.length) $('community').hidden = true;
+    status('Obra oculta. No la vas a ver más en este dispositivo.');
+  });
+  const acts = document.createElement('span');
+  acts.className = 'g-acts';
+  acts.append(hide, rep);
+  bar.append(like, acts);
   li.append(open, bar);
   return li;
 }
@@ -1187,7 +1323,7 @@ async function loadCommunity(more = false) {
     const data = await api.gallery(more ? server.next : undefined);
     const ul = $('community-list');
     if (!more) ul.innerHTML = '';
-    data.items.forEach((it) => ul.append(communityCard(it)));
+    data.items.filter((it) => !hiddenWorks.has(it.id)).forEach((it) => ul.append(communityCard(it)));
     server.next = data.next;
     $('community-more').hidden = !data.next;
     $('community').hidden = !ul.children.length;
@@ -1201,6 +1337,8 @@ function renderPro() {
   b.setAttribute('aria-label', pro ? 'Pro activo' : 'Hazte Pro: sin marca de agua y más interpretaciones con IA');
 }
 $('btn-pro').addEventListener('click', async () => {
+  // En la app de Google Play no se vende nada fuera de Play Billing (y no se dirige a comprar en la web)
+  if (!canSellDigitalGoods()) return;
   if (pro) { status('Tenés Pro activo: videos sin marca de agua y más interpretaciones con IA. ¡Gracias!'); return; }
   const b = $('btn-pro');
   b.disabled = true;
@@ -1233,9 +1371,10 @@ if (apiEnabled()) {
     server.gallery = !!h.gallery;
     if (h.gallery) loadCommunity();
     if (h.pro || license.get()) {
-      pro = await proActive();
+      pro = await proActive(); // una licencia ya comprada sigue valiendo también en la app de Play
       renderPro();
-      $('btn-pro').hidden = false;
+      // En la app de Google Play (TWA) el botón no aparece: ni compra ni enlaces para comprar fuera
+      $('btn-pro').hidden = !canSellDigitalGoods();
     }
   })();
 }
@@ -1258,3 +1397,20 @@ window.addEventListener('pagehide', (ev) => {
 
 // ---------- PWA ----------
 if (import.meta.env.PROD) registerServiceWorker(toast);
+
+/**
+ * Almacenamiento persistente (las muestras, las obras y la galería no se borran solas si falta espacio).
+ * No intrusivo: se pide una sola vez, y solo con la app instalada o cuando el usuario ya guardó su
+ * primer cuadro (en Chrome se concede sin preguntar; Firefox muestra un aviso, por eso esperamos ese momento).
+ */
+let persistAsked = false;
+async function requestPersistentStorage() {
+  if (persistAsked || !navigator.storage?.persist) return;
+  persistAsked = true;
+  try {
+    if (await navigator.storage.persisted()) return;
+    const ok = await navigator.storage.persist();
+    if (!ok) console.info('[sinestesia] el navegador no concedió almacenamiento persistente (las cachés pueden liberarse si falta espacio).');
+  } catch { /* navegadores sin Storage API completa: seguimos igual */ }
+}
+if (import.meta.env.PROD && window.matchMedia?.('(display-mode: standalone)').matches) window.addEventListener('load', () => requestPersistentStorage(), { once: true });

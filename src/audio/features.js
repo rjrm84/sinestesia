@@ -1,5 +1,6 @@
 // Análisis musical: FFT, croma, tonalidad, tempo y emoción (valencia/activación).
 import { detectPitch } from './pitch.js';
+import { classifyGenre } from './genre.js';
 
 export function fft(re, im) {
   const n = re.length;
@@ -92,6 +93,107 @@ export function spectralCentroid(mag, sampleRate, fftSize) {
 }
 
 /**
+ * Planitud espectral (Wiener): media geométrica / media aritmética del espectro de magnitud
+ * en 40 Hz–16 kHz. 0 = tonal (picos), 1 = ruido blanco. Se usa la magnitud (no la potencia):
+ * es la escala en la que se calibraron los rangos de genre.js (música ≈ 0.03–0.55).
+ */
+export function spectralFlatness(mag, sampleRate, fftSize) {
+  const binHz = sampleRate / fftSize;
+  const k0 = Math.max(1, Math.ceil(40 / binHz)), k1 = Math.min(mag.length - 1, Math.floor(16000 / binHz));
+  let logSum = 0, sum = 0, n = 0;
+  for (let k = k0; k <= k1; k++) { const e = mag[k]; logSum += Math.log(e + 1e-9); sum += e; n++; }
+  if (!n || sum < 1e-7) return 0;
+  return clamp01(Math.exp(logSum / n) / (sum / n));
+}
+
+/**
+ * Proporción de energía (m²) en el subgrave 20–120 Hz respecto de 20 Hz–Nyquist.
+ * Sumar energía (y no magnitud) hace que cada octava pese lo que suena, sin el sesgo hacia
+ * los agudos de sumar magnitudes en bins lineales.
+ */
+export function subBassRatio(mag, sampleRate, fftSize) {
+  const binHz = sampleRate / fftSize;
+  let sub = 0, tot = 0;
+  for (let k = 1; k < mag.length; k++) {
+    const f = k * binHz;
+    if (f < 20) continue;
+    const e = mag[k] * mag[k];
+    tot += e;
+    if (f < 120) sub += e;
+  }
+  return tot > 1e-12 ? sub / tot : 0;
+}
+
+const PL_MAX = 0.1806; // máximo de e^{-3.5x} − e^{-5.75x} (en x ≈ 0.22)
+/**
+ * Aspereza sensorial de Plomp–Levelt (modelo de Sethares) sobre los picos dados.
+ * s = 0.24/(0.021·min(fi,fj)+19); R = Σ ai·aj·(e^{−3.5 sΔ} − e^{−5.75 sΔ}) / Σai², llevado a 0..1.
+ */
+export function plompRoughness(freqs, amps) {
+  let r = 0, a2 = 0;
+  for (let i = 0; i < freqs.length; i++) {
+    a2 += amps[i] * amps[i];
+    for (let j = i + 1; j < freqs.length; j++) {
+      const s = 0.24 / (0.021 * Math.min(freqs[i], freqs[j]) + 19);
+      const x = s * Math.abs(freqs[j] - freqs[i]);
+      r += amps[i] * amps[j] * (Math.exp(-3.5 * x) - Math.exp(-5.75 * x));
+    }
+  }
+  if (a2 < 1e-12) return 0;
+  return clamp01(1 - Math.exp((-1.5 * (r / a2)) / PL_MAX));
+}
+
+/** Los `n` picos espectrales mayores (50 Hz–5 kHz, > −30 dB del máximo) y su aspereza. */
+export function spectralRoughness(mag, sampleRate, fftSize, n = 8) {
+  const binHz = sampleRate / fftSize;
+  const k0 = Math.max(2, Math.ceil(50 / binHz)), k1 = Math.min(mag.length - 2, Math.floor(5000 / binHz));
+  let max = 0;
+  for (let k = k0; k <= k1; k++) if (mag[k] > max) max = mag[k];
+  if (max <= 0) return 0;
+  const thr = max * 0.03;
+  const fs = [], as = [];
+  for (let k = k0; k <= k1; k++) {
+    const m = mag[k];
+    if (m < thr || m <= mag[k - 1] || m < mag[k + 1]) continue;
+    if (as.length < n) { fs.push(k * binHz); as.push(m); continue; }
+    let lo = 0;
+    for (let i = 1; i < n; i++) if (as[i] < as[lo]) lo = i;
+    if (m > as[lo]) { fs[lo] = k * binHz; as[lo] = m; }
+  }
+  return plompRoughness(fs, as);
+}
+
+/** Percentil p (0..1) de un arreglo (no lo modifica). */
+function percentile(arr, p) {
+  if (!arr.length) return 0;
+  const s = Array.from(arr).sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+}
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+/** Claridad del pulso: pico de la autocorrelación normalizada de una envolvente (lags de 60–180 BPM). */
+function pulseFromEnvelope(x, dt) {
+  const n = x.length;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += x[i];
+  mean /= n || 1;
+  let e0 = 0;
+  for (let i = 0; i < n; i++) e0 += (x[i] - mean) ** 2;
+  if (e0 < 1e-9) return 0;
+  const var0 = e0 / n;
+  let best = 0;
+  const minLag = Math.max(1, Math.floor(60 / 180 / dt)), maxLag = Math.min(n - 2, Math.ceil(60 / 60 / dt));
+  for (let l = minLag; l <= maxLag; l++) {
+    let s = 0;
+    for (let i = 0; i + l < n; i++) s += (x[i] - mean) * (x[i + l] - mean);
+    best = Math.max(best, s / (n - l) / var0);
+  }
+  return pulseMap(best);
+}
+/** Autocorrelación normalizada (≈0.1 sin pulso, ≈0.8 con un bombo regular) → escala 0..1. */
+const pulseMap = (r) => +Math.pow(clamp01(r), 0.6).toFixed(3);
+
+/**
  * Análisis completo offline de un AudioBuffer: resumen que se envía a la IA
  * y curvas que guían la pintura.
  */
@@ -108,6 +210,7 @@ export function analyzeBuffer(buffer) {
   const chromaSum = new Float32Array(12);
   const chroma = new Float32Array(12);
   const frames = [];
+  let subE = 0, totE = 0;
   for (let start = 0; start + N < buffer.length; start += hop) {
     let rms = 0;
     for (let i = 0; i < N; i++) {
@@ -125,7 +228,18 @@ export function analyzeBuffer(buffer) {
     }
     chromaFromSpectrum(mag, sr, N, chroma);
     for (let i = 0; i < 12; i++) chromaSum[i] += chroma[i] * rms;
-    frames.push({ t: start / sr, rms, centroid: spectralCentroid(mag, sr, N), flux });
+    // subgrave en energía (m²), ponderado por lo que suena
+    for (let k = 1; k < N / 2; k++) {
+      const f = (k * sr) / N;
+      if (f < 20) continue;
+      const e = mag[k] * mag[k];
+      totE += e;
+      if (f < 120) subE += e;
+    }
+    frames.push({
+      t: start / sr, rms, centroid: spectralCentroid(mag, sr, N), flux,
+      flatness: spectralFlatness(mag, sr, N), roughness: spectralRoughness(mag, sr, N),
+    });
   }
   if (!frames.length) throw new Error('El audio es demasiado corto para analizarlo.');
   const key = estimateKey(Array.from(chromaSum));
@@ -133,7 +247,8 @@ export function analyzeBuffer(buffer) {
   const maxFlux = Math.max(...frames.map((f) => f.flux)) || 1;
   frames.forEach((f) => { f.energy = f.rms / maxRms; f.onset = f.flux / maxFlux; });
 
-  const tempo = estimateTempo(...onsetEnvelope(ch0, ch1, sr));
+  const [envOn, envDt, blockE, hiEnv] = onsetEnvelope(ch0, ch1, sr);
+  const tempo = estimateTempo(envOn, envDt);
   const curve = (prop, n = 16) => {
     const out = [];
     for (let i = 0; i < n; i++) {
@@ -156,13 +271,67 @@ export function analyzeBuffer(buffer) {
     .slice(0, 4)
     .map((x) => x[0]);
 
+  // Rasgos de género: medias sobre lo que suena (se ignoran los silencios)
+  const loud = frames.filter((f) => f.energy > 0.1);
+  const avgOf = (prop) => (loud.length ? loud.reduce((s, f) => s + f[prop] * f.rms, 0) / (loud.reduce((s, f) => s + f.rms, 0) || 1) : 0);
+  const flatness = +percentile(loud.map((f) => f.flatness), 0.5).toFixed(3);
+  const roughness = +avgOf('roughness').toFixed(3);
+  const centroidMean = Math.round(avgOf('centroid'));
+  const subBass = +(totE > 1e-12 ? subE / totE : 0).toFixed(3);
+  const onsetRate = +countOnsets(envOn.map((v, i) => v + hiEnv[i]), envDt).toFixed(2);
+  const pulseClarity = pulseFromEnvelope(envOn, envDt);
+  const dynRange = +rmsDynRange(blockE, envDt).toFixed(1);
+  const genreRes = classifyGenre({ tempo, onsetRate, subBass, centroid: centroidMean, flatness, pulseClarity, roughness, dynRange });
+  const genre = { id: genreRes.id, label: genreRes.label, confidence: genreRes.confidence, scores: genreRes.scores };
+
   return {
     duration: +buffer.duration.toFixed(1),
     key: key.name, tonic: key.tonic, mode: key.mode,
     tempo, meanEnergy: +meanEnergy.toFixed(2), meanBrightness: +meanBright.toFixed(2),
     dynamicRange: +dynamicRange.toFixed(2),
     energyCurve, brightnessCurve, dominantNotes, emotion,
+    onsetRate, subBass, flatness, pulseClarity, roughness, dynRange, genre,
   };
+}
+
+/** Onsets por segundo: picos de la envolvente sobre un umbral adaptativo, con 50 ms de refracción. */
+function countOnsets(env, dt) {
+  const n = env.length;
+  if (n < 3) return 0;
+  let mean = 0;
+  for (const v of env) mean += v;
+  mean /= n;
+  let sd = 0;
+  for (const v of env) sd += (v - mean) ** 2;
+  sd = Math.sqrt(sd / n);
+  const thr = Math.max(0.3, mean + sd);
+  const refr = Math.max(1, Math.round(0.05 / dt));
+  let count = 0, last = -Infinity;
+  for (let i = 1; i < n - 1; i++) {
+    if (env[i] > thr && env[i] > env[i - 1] && env[i] >= env[i + 1] && i - last >= refr) { count++; last = i; }
+  }
+  return count / (n * dt);
+}
+
+/** Rango dinámico: p95 − p15 del RMS en dB (bloques de ≈2048 muestras) en ventanas de 8 s; mediana. */
+function rmsDynRange(blockE, dt) {
+  const G = 4; // 4 bloques de 512 = 2048 muestras, como el analizador en vivo
+  const db = [];
+  for (let i = 0; i + G <= blockE.length; i += G) {
+    let e = 0;
+    for (let k = 0; k < G; k++) e += blockE[i + k];
+    const rms = Math.sqrt(e / (512 * G));
+    db.push(Math.max(-80, 20 * Math.log10(rms + 1e-9)));
+  }
+  if (db.length < 4) return 0;
+  const per = Math.max(4, Math.round(8 / (dt * G)));
+  if (db.length <= per) return percentile(db, 0.95) - percentile(db, 0.15);
+  const out = [];
+  for (let a = 0; a + per <= db.length; a += Math.max(1, per >> 1)) {
+    const w = db.slice(a, a + per);
+    out.push(percentile(w, 0.95) - percentile(w, 0.15));
+  }
+  return percentile(out, 0.5);
 }
 
 /**
@@ -174,15 +343,25 @@ function onsetEnvelope(ch0, ch1, sr) {
   const maxFrames = Math.floor((sr * 120) / hop); // basta con 2 minutos para el tempo
   const n = Math.min(maxFrames, Math.floor(ch0.length / hop));
   const env = new Float32Array(n);
-  let prev = 0;
+  const blockE = new Float32Array(n);
+  // Segunda envolvente sobre la señal derivada (realza agudos: hi-hats, púas, consonantes)
+  const hiEnv = new Float32Array(n);
+  let prev = 0, prevHi = 0, last = 0;
   for (let f = 0; f < n; f++) {
-    let e = 0;
-    for (let i = f * hop, end = i + hop; i < end; i++) { const s = (ch0[i] + ch1[i]) * 0.5; e += s * s; }
-    const le = Math.log(1e-6 + e);
+    let e = 0, eh = 0;
+    for (let i = f * hop, end = i + hop; i < end; i++) {
+      const s = (ch0[i] + ch1[i]) * 0.5;
+      e += s * s;
+      const d = s - last; last = s;
+      eh += d * d;
+    }
+    blockE[f] = e;
+    const le = Math.log(1e-6 + e), lh = Math.log(1e-7 + eh);
     env[f] = f ? Math.max(0, le - prev) : 0;
-    prev = le;
+    hiEnv[f] = f ? Math.max(0, lh - prevHi) : 0;
+    prev = le; prevHi = lh;
   }
-  return [Array.from(env), hop / sr];
+  return [Array.from(env), hop / sr, blockE, hiEnv];
 }
 
 function estimateTempo(onsets, dt) {
@@ -220,6 +399,15 @@ export function estimateEmotion({ mode, tempo, meanEnergy, meanBright }) {
  * Analizador en tiempo real para la pintura en vivo.
  * read() (≈60 veces/s) devuelve: energy, bass, mid, treble, centroid, onset, pitchClass
  * y además chroma (copia), pitch (nota cantada estable), bpm, beat y db.
+ * Rasgos de género (suavizados, independientes de la tasa de refresco):
+ *  · onsetRate   onsets/s en los últimos 6 s (null hasta tener 1 s)
+ *  · subBass     energía 20–120 Hz / total (m²)
+ *  · flatness    planitud espectral 0..1
+ *  · pulseClarity pico de la autocorrelación normalizada del flujo de onsets, 0..1 (null hasta 4 s)
+ *  · roughness   aspereza de Plomp–Levelt de los 8 picos mayores, 0..1
+ *  · dynRange    p95 − p15 del RMS en dB en 8 s (null hasta tener 2 s)
+ *  · swing       razón corchea larga/corta (1 si no se puede estimar)
+ * bass/mid/treble son proporciones de ENERGÍA (m²) por bandas de octavas (20–250, 250–2000, 2000+ Hz).
  */
 export class LiveAnalyzer {
   constructor(ctx, source) {
@@ -257,6 +445,21 @@ export class LiveAnalyzer {
     this.nextBeat = Infinity;
     this.lastBeat = -Infinity;
     this.beatPeriod = 0;
+    // Rasgos de género
+    this.lastReadAt = null;
+    this.startAt = null;
+    this.onsetTimes = [];
+    this.lastOnsetAt = -Infinity;
+    this.subBass = 0;
+    this.flatness = 0;
+    this.roughness = 0;
+    this.pulseClarity = null;
+    this.dbHist = [];
+    this.lastDbAt = -Infinity;
+    this.lastDynAt = -Infinity;
+    this.dynRange = null;
+    this.swingHist = [];
+    this.swing = 1;
   }
 
   /** Desconecta el analizador de la fuente (la fuente la gestiona quien la creó). */
@@ -274,7 +477,7 @@ export class LiveAnalyzer {
     for (const s of this.time) rms += s * s;
     rms = Math.sqrt(rms / this.time.length);
     this.peak = Math.max(rms, this.peak * 0.999, 0.01);
-    let flux = 0, bass = 0, mid = 0, treble = 0, maxMag = 0;
+    let flux = 0, bass = 0, mid = 0, treble = 0, sub = 0, maxMag = 0;
     const binHz = sr / n.fftSize;
     for (let k = 0; k < this.freq.length; k++) {
       const m = Number.isFinite(this.freq[k]) ? Math.pow(10, this.freq[k] / 20) : 0;
@@ -283,7 +486,12 @@ export class LiveAnalyzer {
       const d = m - this.prev[k];
       if (d > 0) flux += d;
       const f = k * binHz;
-      if (f < 250) bass += m; else if (f < 2000) mid += m; else treble += m;
+      // energía (m²): sumar magnitudes en bins lineales sobrestimaba los agudos
+      const e = m * m;
+      if (f >= 20) {
+        if (f < 120) sub += e;
+        if (f < 250) bass += e; else if (f < 2000) mid += e; else treble += e;
+      }
       this.prev[k] = m;
     }
     const total = bass + mid + treble || 1;
@@ -300,6 +508,7 @@ export class LiveAnalyzer {
     const now = this.ctx.currentTime;
     const strong = onset && energy > 0.45 && db > -50;
     const beat = this._tempo(now, Math.max(0, flux - fluxRef), db, strong);
+    this._genreFeatures(now, onset, db, sub / total, sr, n.fftSize);
 
     return {
       energy,
@@ -308,7 +517,63 @@ export class LiveAnalyzer {
       onset, pitchClass: pc,
       chroma: Float32Array.from(this.chroma),
       pitch, bpm: this.bpm, beat, db,
+      onsetRate: this._onsetRate(now),
+      subBass: +this.subBass.toFixed(3),
+      flatness: +this.flatness.toFixed(3),
+      pulseClarity: this.pulseClarity,
+      roughness: +this.roughness.toFixed(3),
+      dynRange: this.dynRange,
+      swing: this.swing,
     };
+  }
+
+  /** Actualiza los rasgos de género con suavizado por tiempo real (igual a 60 o a 120 Hz). */
+  _genreFeatures(now, onset, db, subRatio, sr, fftSize) {
+    if (this.startAt === null || now < (this.lastReadAt ?? now)) { this.startAt = now; this.onsetTimes = []; this.dbHist = []; this.swingHist = []; }
+    const dt = Math.max(0, Math.min(0.25, now - (this.lastReadAt ?? now)));
+    this.lastReadAt = now;
+    const sounding = db > -60;
+    if (sounding) {
+      const a = 1 - Math.exp(-dt / 0.6); // τ ≈ 0.6 s
+      const first = !this.flatness && !this.roughness && !this.subBass;
+      const k = first ? 1 : a;
+      this.subBass += (subRatio - this.subBass) * k;
+      this.flatness += (spectralFlatness(this.mag, sr, fftSize) - this.flatness) * k;
+      this.roughness += (spectralRoughness(this.mag, sr, fftSize) - this.roughness) * k;
+    }
+    // Onsets (con 60 ms de refracción) para la tasa y el swing
+    if (onset && sounding && now - this.lastOnsetAt > 0.06) {
+      this.lastOnsetAt = now;
+      this.onsetTimes.push(now);
+      if (this.bpm > 0 && this.beatPeriod > 0 && Number.isFinite(this.lastBeat)) {
+        const ph = (((now - this.lastBeat) / this.beatPeriod) % 1 + 1) % 1;
+        // la corchea "de contratiempo": 0.5 recta, 0.667 swing de tresillo
+        if (ph >= 0.45 && ph <= 0.72) this.swingHist.push([now, ph]);
+      }
+    }
+    while (this.onsetTimes.length && now - this.onsetTimes[0] > 6) this.onsetTimes.shift();
+    while (this.swingHist.length && now - this.swingHist[0][0] > 8) this.swingHist.shift();
+    if (this.swingHist.length >= 6) {
+      const ph = percentile(this.swingHist.map((x) => x[1]), 0.5);
+      const r = ph / (1 - ph);
+      this.swing = r < 1.08 ? 1 : +Math.min(3, r).toFixed(2);
+    } else this.swing = 1;
+    // Rango dinámico: RMS en dB muestreado a 20 Hz, ventana de 8 s
+    if (now - this.lastDbAt >= 0.05) {
+      this.lastDbAt = now;
+      this.dbHist.push(Math.max(-80, db));
+      if (this.dbHist.length > 160) this.dbHist.shift();
+    }
+    if (now - this.lastDynAt >= 0.5 && this.dbHist.length >= 40) {
+      this.lastDynAt = now;
+      this.dynRange = +(percentile(this.dbHist, 0.95) - percentile(this.dbHist, 0.15)).toFixed(1);
+    }
+  }
+
+  _onsetRate(now) {
+    const span = Math.min(6, now - (this.startAt ?? now));
+    if (span < 1) return null;
+    return +(this.onsetTimes.length / span).toFixed(2);
   }
 
   /** Altura con mediana de 5 lecturas e histéresis de nota. */
@@ -398,7 +663,11 @@ export class LiveAnalyzer {
     mean /= count;
     let e0 = 0;
     for (let i = 0; i < count; i++) { x[i] -= mean; e0 += x[i] * x[i]; }
-    if (e0 < 1e-3 || mean < 0.02) { this._setBpm(0); return; }
+    if (e0 < 1e-3 || mean < 0.02) {
+      this.pulseClarity = this.pulseClarity == null ? null : +(this.pulseClarity * 0.7).toFixed(3);
+      this._setBpm(0);
+      return;
+    }
     const ac = (lag) => {
       let s = 0;
       for (let i = 0; i + lag < count; i++) s += x[i] * x[i + lag];
@@ -408,6 +677,11 @@ export class LiveAnalyzer {
     const raw = new Float32Array(2 * maxLag + 2);
     for (let l = minLag - 1; l <= Math.min(2 * maxLag + 1, count - 1); l++) raw[l] = ac(l);
     const var0 = e0 / count;
+    // Claridad del pulso: el mayor pico de autocorrelación normalizada entre 60 y 180 BPM
+    let peak = 0;
+    for (let l = minLag; l <= Math.min(maxLag, count - 1); l++) peak = Math.max(peak, raw[l] / var0);
+    const pcl = pulseMap(peak);
+    this.pulseClarity = this.pulseClarity == null ? pcl : +(this.pulseClarity * 0.5 + pcl * 0.5).toFixed(3);
     let best = -1, bestScore = -Infinity;
     for (let l = minLag; l <= maxLag; l++) {
       // Refuerzo con el doble del periodo (compás) y preferencia perceptual cerca de 110 BPM

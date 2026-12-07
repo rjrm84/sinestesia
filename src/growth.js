@@ -92,3 +92,41 @@ export const gallery = {
   },
   remove(id) { try { localStorage.setItem(KEY, JSON.stringify(this.list().filter((x) => x.id !== id))); } catch { /* nada */ } },
 };
+
+// ---------------------------------------------------------------- accesos directos (?modo= solo)
+
+/**
+ * ¿La URL trae solo ?modo=… (un acceso directo del manifest o de la app de Android), sin reto?
+ * Devuelve el modo o null. `source` (marca de la TWA) no cuenta como parámetro del reto.
+ * Un acceso directo abre la pestaña y nada más: sin «Tocá para empezar», sin audio y sin micrófono.
+ */
+export function bareMode(search = location.search) {
+  const p = new URLSearchParams(search);
+  p.delete('source');
+  const mode = p.get('modo');
+  if (!mode || !MODES[mode]) return null;
+  return [...p.keys()].every((k) => k === 'modo') ? mode : null;
+}
+
+// ---------------------------------------------------------------- galería de la comunidad (en este dispositivo)
+
+const TERMS_KEY = 'sinestesia.terms';
+const HIDDEN_KEY = 'sinestesia.hidden';
+const HIDDEN_MAX = 500;
+
+/** Aceptación de los términos antes de publicar por primera vez. */
+export const terms = {
+  accepted() { try { return !!localStorage.getItem(TERMS_KEY); } catch { return false; } },
+  accept() { try { localStorage.setItem(TERMS_KEY, new Date().toISOString()); } catch { /* sin almacenamiento: se volverá a preguntar */ } },
+};
+
+/** Obras de la comunidad que la persona ocultó (solo en este dispositivo). */
+export const hiddenWorks = {
+  list() { try { const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } },
+  has(id) { return this.list().includes(String(id)); },
+  add(id) {
+    const ids = this.list().filter((x) => x !== String(id));
+    ids.unshift(String(id));
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids.slice(0, HIDDEN_MAX))); } catch { /* nada */ }
+  },
+};
