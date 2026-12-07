@@ -173,6 +173,27 @@ function scaleMidis(tonic, mode, lo, hi) {
   return out;
 }
 
+/**
+ * Escala de la melodía ajustada al acorde que suena (chord-scale): las notas del acorde mandan.
+ * Se quitan las que chocan a medio tono: una nota medio tono ARRIBA de una nota del acorde (novena
+ * menor, el choque más áspero) o pegada a su tercera (mayor contra menor). Así un modo fuerte (lidio,
+ * frigio) o un acorde prestado (La mayor en Re menor) nunca dejan la flauta «desafinada».
+ */
+export function chordScale(scale, root, intervals) {
+  const pcs = intervals.map((iv) => (((root + iv) % 12) + 12) % 12);
+  const third = pcs[1];
+  const lo = scale[0], hi = scale[scale.length - 1];
+  const keep = scale.filter((m) => {
+    const pc = m % 12;
+    if (pcs.includes(pc)) return true;
+    if (pcs.includes((pc + 11) % 12)) return false; // medio tono arriba de una nota del acorde
+    if (third != null && Math.min((pc - third + 12) % 12, (third - pc + 12) % 12) === 1) return false; // pegada a la tercera
+    return true;
+  });
+  for (let m = lo; m <= hi; m++) if (pcs.includes(m % 12) && !keep.includes(m)) keep.push(m);
+  return keep.sort((a, b) => a - b);
+}
+
 /** Explicación de "qué notas tiene esta emoción", para la interfaz. */
 export function describeEmotion(id, tonic, movement) {
   const e = EMOTIONS[id];
@@ -319,6 +340,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     const shift = sec.shift || 0;
     const name = sec.chordName || chordName(tn + shift, sec.chord, flats);
     const { root, intervals } = parseChord(name);
+    const csc = (lo, hi) => chordScale(scaleMidis(tn + shift, melMode, lo, hi), root, intervals);
     const L = sec.level;
     // Rubato (romanticismo): más lento en lo íntimo, ritardando al final
     let stretch = 1;
@@ -329,7 +351,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     const feel = M ? feelFor(movement, eid) : null;
 
     // 1) Armonía: voces cerradas con conducción suave; quintas abiertas en medieval/gótico; cluster en expresionismo
-    let ivs = M?.open ? [0, 7, 12] : intervals.slice(0, 4);
+    let ivs = M?.open ? [0, intervals[2] ?? 7, 12] : intervals.slice(0, 4); // quinta abierta, la del acorde (disminuida en un acorde disminuido)
     if (M?.cluster && L > 0.45) ivs = [...ivs, 1];
     let voicing = ivs.map((iv) => { let m = 48 + root + iv; while (m < 53) m += 12; while (m > 67) m -= 12; return m; }).sort((a, b) => a - b);
     if (prevVoicing && !M?.open) {
@@ -431,7 +453,10 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
           break;
         case 'polyphony': { // tres voces que se mueven por grados, en blancas
           const inner = voicing.slice(1);
-          inner.forEach((m, j) => { N(inst, m, t + j * 0.02, beat * 2, v); N(inst, m + (j % 2 ? -1 : 2), t + beat * 2, beat * 2, v * 0.9); });
+          const sc = csc(36, 96);
+          // cada voz da un paso por la escala del acorde (arriba o abajo), nunca medio tono cromático
+          const step = (m, dir) => (dir > 0 ? sc.find((x) => x > m) : [...sc].reverse().find((x) => x < m)) ?? m;
+          inner.forEach((m, j) => { N(inst, m, t + j * 0.02, beat * 2, v); N(inst, step(m, j % 2 ? -1 : 1), t + beat * 2, beat * 2, v * 0.9); });
           break;
         }
         case 'organum': // campanas/salterio en los tiempos fuertes
@@ -497,7 +522,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         case 'kpop': { // pluck en corcheas/semicorcheas, piano eléctrico en el R&B; pre-estribillo que sube; supersaw en el estribillo
           if (feel?.keys) [[0, 1.4], [1.5, 0.9], [2.5, 1.4]].forEach(([o, d]) => voicing.forEach((m) => N(feel.keys, m + 12, swingAt(t + o * beat, t, beat, feel.swing), beat * d, v * 0.85)));
           if (i === climax - 1) { // pre-estribillo: escala que sube en semicorcheas hacia el estribillo
-            const sc = scaleMidis(tn + shift, melMode, 64, 96);
+            const sc = csc(64, 96);
             const start = Math.max(0, sc.findIndex((m) => m >= voicing[0] + 12));
             for (let k = 0; k < sec.beats * 4; k++) N(inst, sc[Math.min(sc.length - 1, start + Math.floor(k / 2))], t + (k * beat) / 4, (beat / 4) * 0.8, 0.3 + (k / (sec.beats * 4)) * 0.5);
           } else if (feel?.arp) {
@@ -580,7 +605,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
 
     // 3b) Apertura de época (primeras dos secciones): el oído viaja antes de que entre la orquesta
     if (M && i < 2) {
-      const sc = scaleMidis(tn + shift, melMode, 60, 84);
+      const sc = csc(60, 84);
       const at = (k) => sc[Math.max(0, Math.min(sc.length - 1, k))];
       const mid = Math.floor(sc.length / 2);
       const intro = M.intro;
@@ -593,8 +618,8 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         for (let k = 0; k < sec.beats * 4; k++) N(k % 2 ? 'harpsichord' : 'strings', at(mid + [0, 2, 4, 2, 0, -1, 0, 4][k % 8]), t + (k * beat) / 4, (beat / 4) * 0.9, 0.55);
       } else if (intro === 'fanfare' && i === 0) { // acordes de llamada clásicos
         [0, 0.5, 1].forEach((o) => voicing.forEach((m) => N('horn', m, t + o * beat, beat * 0.4, 0.7, { accent: true })));
-      } else if (intro === 'horncall' && i === 0) { // llamada de trompa romántica: quinta y sexta que se abren
-        [0, 7, 9, 7].forEach((iv, k) => N('horn', 55 + root + iv, t + k * beat * 0.75, beat * (k === 3 ? 2 : 0.75), 0.75));
+      } else if (intro === 'horncall' && i === 0) { // llamada de trompa romántica: fundamental, quinta y sexta (octava en menor) que se abren
+        [0, 7, intervals[1] === 4 ? 9 : 12, 7].forEach((iv, k) => N('horn', 48 + root + iv, t + k * beat * 0.75, beat * (k === 3 ? 2 : 0.75), 0.75));
       } else if (intro === 'glissando' && i === 0) { // glissando de arpa impresionista
         sc.slice(0, 14).forEach((m, k) => N('harp', m, t + k * 0.05, 2.5, 0.5));
       } else if (intro === 'cluster' && i === 0) { // golpe disonante del siglo XX
@@ -625,7 +650,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     // (con una época elegida y piezas muy cortas, la melodía entra antes para que la época se escuche)
     const shortEra = M && sections.length <= 4;
     if (i >= (shortEra ? 1 : 2) && (i < sections.length - 1 || (shortEra && sections.length <= 3))) {
-      const scale = scaleMidis(tn + shift, melMode, 62, 86);
+      const scale = csc(62, 86);
       const chordPcs = intervals.map((iv) => (root + iv) % 12);
       const pool = M?.rhythms || e.rhythms;
       let rhythm = pool[(i >> 1) % pool.length];
@@ -635,7 +660,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       const leadInst = L > 0.7 && lead2 !== 'choir' && (!M || M.lead2High) ? lead2 : role(e, 'lead');
       let tt = t;
       rhythm.forEach((d0, k) => {
-        const d = d0 * stretch;
+        const d = d0 * beat; // en segundos (antes se sumaban tiempos como si fueran segundos y la melodía se corría del acorde)
         let cand;
         const strong = k === 0 || d0 >= 2;
         if (strong) {
@@ -659,7 +684,11 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         if (!rest && (M?.swing || M?.parallel || M?.hocket || M?.ornament === 'scoop')) {
           if (M?.ornament === 'scoop' && strong && R() < 0.55) N(li, nt - 1, Math.max(0, ts - 0.07), 0.08, vel * 0.7); // nota de blues: entra desde medio tono abajo
           N(li, nt, ts, d * (M?.swing && d0 < 1 ? 0.8 : 0.95), vel, { accent: strong && L > 0.7 });
-          if (M?.parallel && L <= 0.6) N(lead2, nt + M.parallel, ts, d * 0.95, vel * 0.7); // organum a la cuarta
+          if (M?.parallel && L <= 0.6) { // organum a la cuarta, dentro de la escala del acorde
+            const tgt = nt + M.parallel;
+            const pool = scale.flatMap((m) => [m - 12, m]);
+            N(lead2, pool.reduce((b, m) => (Math.abs(m - tgt) < Math.abs(b - tgt) ? m : b)), ts, d * 0.95, vel * 0.7);
+          }
         } else if (!rest) {
           if (M?.ornament === 'trill' && d0 >= 1.5) {
             // trino barroco: alterna con la nota superior de la escala y se resuelve
@@ -669,10 +698,17 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
             N(leadInst, cand, tt + n * 0.09, d * 0.5, vel);
           } else {
             N(leadInst, cand, tt, d * 0.95, vel, { accent: strong && L > 0.7 });
-            if (e.dbl && !M && L > 0.35) N(e.dbl[0], cand + e.dbl[1], tt, d * 0.95, vel * e.dbl[2]);
+            if (e.dbl && !M && L > 0.35) {
+              const tgt = cand + e.dbl[1];
+              N(e.dbl[0], scale.concat(scale.map((m) => m - 12), scale.map((m) => m + 12)).reduce((b, m) => (Math.abs(m - tgt) < Math.abs(b - tgt) ? m : b)), tt, d * 0.95, vel * e.dbl[2]);
+            }
           }
           // imitación (renacimiento/barroco): la segunda voz responde una quinta abajo
-          if (M?.imitation && L > 0.3) N(lead2, cand - 7, tt + beat, d * 0.9, vel * 0.7);
+          if (M?.imitation && L > 0.3 && tt + beat + d * 0.5 < t + dur) {
+            const below = scale.filter((m) => m <= cand - 5 && m >= cand - 9 + 0);
+            const ans = below.length ? below.reduce((b, m) => (Math.abs(m - (cand - 7)) < Math.abs(b - (cand - 7)) ? m : b)) : cand - 12;
+            N(lead2, ans, tt + beat, Math.min(d * 0.9, t + dur - tt - beat), vel * 0.7);
+          }
         }
         prevMel = cand;
         tt += d;

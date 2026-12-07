@@ -56,12 +56,12 @@ describe('línea de tiempo de épocas 1300 → 2026', () => {
 
 describe('sin época elegida, la música es la de siempre', () => {
   it('Automático produce exactamente la misma partitura que antes', () => {
-    // huellas tomadas de main antes de este cambio (determinista: semilla 1)
-    expect(hash(piece('alegria').score.events)).toBe(603355577);
-    expect(hash(piece('tristeza').score.events)).toBe(1063436642);
-    expect(hash(piece('ira').score.events)).toBe(1926500513);
-    expect(hash(piece('alegria', 'barroco').score.events)).toBe(3156281886);
-    expect(hash(piece('calma', 'impresionismo').score.events)).toBe(3199675588);
+    // huellas de la partitura afinada (melodía en el compás y siguiendo al acorde; determinista: semilla 1)
+    expect(hash(piece('alegria').score.events)).toBe(261120395);
+    expect(hash(piece('tristeza').score.events)).toBe(2963466315);
+    expect(hash(piece('ira').score.events)).toBe(199792034);
+    expect(hash(piece('alegria', 'barroco').score.events)).toBe(3026709914);
+    expect(hash(piece('calma', 'impresionismo').score.events)).toBe(945072141);
   });
 });
 
