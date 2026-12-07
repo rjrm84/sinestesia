@@ -29,6 +29,17 @@ VITE_API_BASE=http://localhost:8787 npm run dev
 
 `.dev.vars` y `.wrangler/` están en `.gitignore`: nunca se suben.
 
+## Estado actual (7 de diciembre de 2026)
+
+El worker está desplegado **en reposo** en `https://sinestesia-api.rjrm84.workers.dev` (plan gratuito, sin coste):
+D1 creada con el esquema e `IP_SALT` guardado. La app pública **no** está conectada (no hay `VITE_API_BASE`).
+Para encenderlo, cuando haya presupuesto:
+
+1. IA: `cd server && npx wrangler secret put ANTHROPIC_API_KEY` (pega la clave; conviene ponerle límite de gasto).
+2. Galería: activa R2 en el panel de Cloudflare, `npx wrangler r2 bucket create sinestesia-galeria`,
+   descomenta el bloque `[[r2_buckets]]` de `wrangler.toml` y `npx wrangler deploy`.
+3. Conecta la app con la variable `VITE_API_BASE` (paso 5 de abajo).
+
 ## Poner en línea (lo haces tú, con tus cuentas)
 
 1. **Cloudflare** (plan gratuito suficiente para empezar):

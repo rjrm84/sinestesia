@@ -20,8 +20,9 @@ STRIPE_PRICE_ID = ""
 binding = "DB"
 database_name = "sinestesia"
 # Sustituye por el id que imprime `npx wrangler d1 create sinestesia`
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "06c7f168-9c60-48a9-b4ea-5b10d600e81a"
 
-[[r2_buckets]]
-binding = "IMAGES"
-bucket_name = "sinestesia-galeria"
+# R2 desactivado hasta activarlo en el panel de Cloudflare; luego descomenta estas líneas y vuelve a desplegar
+# [[r2_buckets]]
+# binding = "IMAGES"
+# bucket_name = "sinestesia-galeria"
