@@ -1,9 +1,11 @@
 // Modo «En vivo · micrófono»: construye y gestiona toda la interfaz de #panel-live.
 // Muestra la nota que cantas (con su color y un afinador), una estela de notas de ~10 s,
 // el acorde dominante si tocas algo polifónico, el pulso (BPM) y la intensidad (dB),
-// mientras el pintor pinta con lo que oye.
-import { paintFigures } from '../paint/figures.js';
+// mientras el pintor pinta con lo que oye. Además reconoce el género (K-pop, rock, metal, hip-hop,
+// reguetón, electrónica, jazz, clásica, lo-fi, folk) y pinta con sus formas, figuras y colores.
+import { FigureLayer } from '../paint/figures.js';
 import { LiveAnalyzer } from '../audio/features.js';
+import { GenreTracker, GENRES, genreDirection } from '../audio/genre.js';
 import { micErrorMessage } from '../robust/messages.js';
 import './live.css';
 
@@ -94,6 +96,12 @@ export function initLive({
             <span class="live-db-meter" aria-hidden="true"><i id="live-db-fill"></i><em id="live-db-peak"></em></span>
             <span class="live-stat-sub" id="live-dyn">en espera</span>
           </div>
+          <div class="live-stat live-genre" id="live-genre-box" data-genre="">
+            <span class="live-stat-label">Género</span>
+            <span class="live-stat-value" aria-hidden="true"><span id="live-genre-emoji">🎵</span> <b id="live-genre">—</b></span>
+            <span class="live-stat-sub" id="live-genre-sub" aria-hidden="true">escuchando…</span>
+            <span class="sr-only" id="live-genre-sr" role="status" aria-live="polite" aria-atomic="true"></span>
+          </div>
         </div>
       </section>
 
@@ -106,6 +114,7 @@ export function initLive({
         </label>
       </div>
       <label class="check live-announce"><input id="live-announce" type="checkbox" checked /> Anunciar la nota al lector de pantalla</label>
+      <label class="check live-genre-auto"><input id="live-genre-auto" type="checkbox" checked /> Pintar según el género que suena (formas, figuras y colores)</label>
 
       <div class="row actions">
         <button id="live-start" class="primary big" type="button">Activar micrófono 🎙</button>
@@ -130,6 +139,8 @@ export function initLive({
     style: $('live-style'), format: $('live-format'), announce: $('live-announce'),
     start: $('live-start'), record: $('live-record'), stop: $('live-stop'),
     sr: $('live-sr'), canvas: $('live-canvas'), badge: $('live-badge'),
+    genreBox: $('live-genre-box'), genre: $('live-genre'), genreEmoji: $('live-genre-emoji'), genreSub: $('live-genre-sub'),
+    genreSr: $('live-genre-sr'), genreAuto: $('live-genre-auto'),
   };
   el.style.value = STYLE_NAMES.includes('impresionista') ? 'impresionista' : STYLE_NAMES[0];
   el.badgeDot = el.badge.querySelector('i');
@@ -142,6 +153,7 @@ export function initLive({
     lastNote: null, lastNoteAt: 0, shownText: '', lastUi: 0,
     lastAnnounce: 0, announced: '', announcedBpm: 0, dbPeak: -100, centsSmooth: 0,
     rollLo: 48, rollHi: 76, rollW: 0, rollH: 0, dpr: 1,
+    tracker: new GenreTracker(), genre: null, genreConf: 0, figures: null, lastFrame: 0,
   };
 
   // ---------- lienzo ----------
@@ -154,7 +166,10 @@ export function initLive({
   function newPainter() {
     const dir = heuristicDirection({ tonic: 9, mode: 'major', meanEnergy: 0.5, meanBrightness: 0.45, tempo: 100, emotion: { valence: 0.2, arousal: 0.1, label: 'serenidad' } }, '');
     Object.assign(dir, { title: 'Improvisación en vivo', style: el.style.value, elements: ['nubes', 'agua', 'árboles', 'sol'], captions: [] });
+    // Si ya sabemos el género (p. ej. al cambiar de formato), el cuadro nuevo nace con su dirección
+    if (S.genre && el.genreAuto.checked) Object.assign(dir, genreDirection(S.genre), { captions: [] });
     S.painter = new Painter(el.canvas, dir);
+    S.figures = new FigureLayer(S.painter.W, S.painter.H, S.painter.P);
   }
   setCanvasFormat(el.canvas, el.format.value);
   paintBlank();
@@ -194,6 +209,28 @@ export function initLive({
     return { text: top.map((i) => NOTE_NAMES_ES[i]).join(' · '), kind: 'notas', pcs: top };
   }
   const dynamicOf = (db) => DYNAMICS.find(([lim]) => db < lim)[1];
+
+  // ---------- género ----------
+  function showGenre(id, conf, announceIt) {
+    const g = id ? GENRES[id] : null;
+    const pct = Math.round((conf || 0) * 100);
+    const name = g ? g.label : '—';
+    if (el.genre.textContent !== name) el.genre.textContent = name;
+    const emoji = g ? g.emoji : '🎵';
+    if (el.genreEmoji.textContent !== emoji) el.genreEmoji.textContent = emoji;
+    const sub = g ? `confianza ${pct} %` : 'escuchando…';
+    if (el.genreSub.textContent !== sub) el.genreSub.textContent = sub;
+    el.genreBox.dataset.genre = id || '';
+    el.genreBox.title = g ? g.why : '';
+    if (announceIt && g) el.genreSr.textContent = `Género detectado: ${g.label}, confianza ${pct} por ciento.${el.genreAuto.checked ? ' El cuadro cambia a sus formas y colores.' : ''}`;
+  }
+  function applyGenre(id) {
+    const g = GENRES[id];
+    if (!g || !S.painter || !el.genreAuto.checked) return;
+    S.painter.setGenre?.(id);
+    if (STYLE_NAMES.includes(g.paint)) el.style.value = g.paint;
+  }
+  el.genreAuto.addEventListener('change', () => { if (el.genreAuto.checked && S.genre) applyGenre(S.genre); });
   const fmtDb = (db) => (db <= -99 ? '−∞' : `${db < 0 ? '−' : ''}${Math.abs(Math.round(db))}`);
 
   // ---------- estela / piano-roll ----------
@@ -424,9 +461,21 @@ export function initLive({
   function loop() {
     if (S.phase !== 'running') return;
     const now = performance.now();
+    const dt = S.lastFrame ? Math.min(0.1, Math.max(0, (now - S.lastFrame) / 1000)) : 1 / 60;
+    S.lastFrame = now;
     const f = S.analyzer.read();
-    S.painter.step(f, Math.min(1, (now - S.t0) / 180000)); // 3 min para "terminar"
-    paintFigures(S.painter, f); // figuras que nacen del sonido (Chladni, Lissajous, rulos, bouba/kiki)
+    // Género: puntajes suavizados (≈8 s) con histéresis; al cambiar, el pintor cambia de paleta y pincel
+    const gr = S.tracker.update(f, dt);
+    S.genreConf = gr.confidence;
+    if (gr.changed) {
+      S.genre = gr.id;
+      applyGenre(gr.id);
+      showGenre(gr.id, gr.confidence, true);
+    }
+    if (S.genre && el.genreAuto.checked) f.genre = S.genre;
+    // Un solo render por fotograma: las figuras (Chladni, Lissajous, rulos, bouba/kiki y las del género)
+    // se pintan dentro de step(), justo antes de mostrar el cuadro.
+    S.painter.step(f, Math.min(1, (now - S.t0) / 180000), { dt, figures: (g, d) => S.figures.draw(g, f, d) }); // 3 min para "terminar"
 
     const t = now / 1000;
     const p = f.pitch;
@@ -442,7 +491,7 @@ export function initLive({
     while (S.beats.length && t - S.beats[0] > ROLL_SECONDS + 0.5) S.beats.shift();
 
     updateMeter(f.db);
-    if (now - S.lastUi > 66) { S.lastUi = now; updateUi(f, now); } // textos ~15 Hz
+    if (now - S.lastUi > 66) { S.lastUi = now; updateUi(f, now); if (S.genre) showGenre(S.genre, S.genreConf, false); } // textos ~15 Hz
     drawRoll(t);
     announce(f, now);
     S.raf = requestAnimationFrame(loop);
@@ -496,6 +545,9 @@ export function initLive({
         if (S.phase === 'running') { status('El micrófono se ha desconectado.', 'error'); stop(); }
       }));
       clearDownloads();
+      S.tracker.reset(); S.genre = null; S.genreConf = 0; S.lastFrame = 0;
+      showGenre(null, 0, false);
+      el.genreSr.textContent = '';
       newPainter();
       S.history = []; S.beats = []; S.lastNote = null; S.announced = ''; S.announcedBpm = 0; S.dbPeak = 0;
       S.t0 = performance.now();

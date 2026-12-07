@@ -233,6 +233,7 @@
         <label class="check"><input id="api-remember" type="checkbox" /> Recordar la clave en este dispositivo</label>
         <p class="warn" id="key-warn">La clave se guarda solo en este dispositivo (nunca en un servidor nuestro) y se envía directo a api.anthropic.com. Sin «Recordar», se borra al cerrar la pestaña. Usá una clave dedicada con límite de gasto bajo y no la guardes en equipos compartidos. Cada interpretación consume créditos de tu cuenta.</p>
       </details>
+      <p class="legal-links small"><a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos de uso</a></p>
       <p class="hint small">Instrumentos grabados: soundfont FluidR3_GM (Frank Wen), vía midi-js-soundfonts de Benjamin Gleitzman, licencia CC BY 3.0. Obras de Wikimedia Commons (dominio público).</p>
       <div class="row actions">
         <button value="save" class="primary">Guardar</button>
@@ -242,8 +243,37 @@
     </form>
   </dialog>
 
+  <dialog id="terms-dlg" aria-labelledby="terms-title">
+    <form method="dialog" class="settings">
+      <h2 id="terms-title">Antes de publicar</h2>
+      <p>Lo que publiques se verá en la galería de la comunidad, para cualquiera. Publicá solo obras hechas con audio e imágenes sobre los que tengas derechos, sin contenido ofensivo, violento, sexual ni datos personales. Las obras denunciadas se ocultan.</p>
+      <p><a href="./terminos.html" target="_blank" rel="noopener">Leer los términos de uso</a> · <a href="./privacidad.html" target="_blank" rel="noopener">Privacidad</a></p>
+      <div class="row actions">
+        <button value="accept" class="primary">Acepto y publico</button>
+        <button value="cancel" class="ghost" formnovalidate>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="report-dlg" aria-labelledby="report-title">
+    <form method="dialog" class="settings">
+      <h2 id="report-title">Reportar esta lectura de la IA</h2>
+      <p class="hint small">Si la interpretación generada por la IA es ofensiva, inapropiada o engañosa, contanos qué pasó. Se envía por correo desde tu dispositivo; no se manda nada solo.</p>
+      <label class="field"><span>¿Qué está mal?</span>
+        <textarea id="report-text" rows="5" maxlength="2000"></textarea>
+      </label>
+      <p class="hint small" id="report-to"></p>
+      <div class="row actions">
+        <button value="mail" class="primary">Enviar por correo</button>
+        <button value="copy" class="ghost">Copiar</button>
+        <button value="cancel" class="ghost" formnovalidate>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
   <footer class="foot">
     Código abierto (MIT) · Web Audio, Canvas y Claude · Usá solo audio e imágenes sobre los que tengas derechos.
+    <nav class="foot-links" aria-label="Información legal"><a href="./privacidad.html">Privacidad</a> · <a href="./terminos.html">Términos de uso</a></nav>
   </footer>
   <script type="module" src="./src/main.js"></script>
 </body>

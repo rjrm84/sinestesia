@@ -5,7 +5,7 @@
 import { drawCaption } from '../paint/painter.js';
 import { compose, emotionFromText, EMOTIONS, chordName } from './emotion.js';
 import { renderScore } from '../audio/render.js';
-import { movementFromText, MOVEMENTS } from './movements.js';
+import { movementFromText, movementForGenre, feelFor, MOVEMENTS } from './movements.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -38,9 +38,13 @@ export function scoreForPainting(comp) {
   const scenes = comp.scenes.map((s) => ({ ...s, emotionId: emotionFromText(s.emotion || '') || emotionFromText(s.mood || '') || fallback }));
   // Emoción dominante: la de la escena más intensa
   const main = scenes.reduce((a, b) => ((b.intensity ?? 0.5) > (a.intensity ?? 0.5) ? b : a), scenes[0]).emotionId;
-  const movement = comp.movement && movementFromText(comp.movement);
+  // La época elegida manda (curada, de Claude o del selector); si no hay, el movimiento musical del género leído
+  const movement = (comp.movement && movementFromText(comp.movement)) || movementForGenre(comp.genre, comp.era) || undefined;
   const M = MOVEMENTS[movement];
   const meter = M?.meter || 4;
+  // Géneros de banda (k-pop, hip hop, rock, jazz, electrónica…): su pulso y su modo, no los de la lectura
+  const bandGenre = !!M?.band;
+  const singable = !!(comp.people || comp.genre?.people);
   // Sin IA, la armonía la pone la época del cuadro (no una progresión genérica):
   // cada escena toma la progresión del movimiento rotada, para que avance sin repetirse
   if (comp.heuristic && M) {
@@ -69,12 +73,22 @@ export function scoreForPainting(comp) {
       owner.push(si);
     });
   });
-  const tempo = Math.max(48, Math.min(160, Math.round((comp.tempo || 72) * (comp.heuristic && M ? M.tempo : 1))));
+  let tempo = Math.max(48, Math.min(160, Math.round((comp.tempo || 72) * (comp.heuristic && M ? M.tempo : 1))));
+  if (bandGenre) {
+    const bpm = feelFor(movement, main)?.bpm;
+    const [lo, hi] = M.bpmRange || [48, 160];
+    tempo = Math.round(bpm || Math.max(lo, Math.min(hi, comp.tempo || 72)));
+  }
   const maxBeats = (140 / (60 / tempo)) - 8;
   const totalBeats = sections.reduce((a, s) => a + s.beats, 0);
   if (totalBeats > maxBeats) { const k = maxBeats / totalBeats; sections.forEach((s) => { s.beats = Math.max(2, Math.floor(s.beats * k)); }); }
   // La tonalidad (de Claude o del análisis) manda sobre el modo de la emoción
-  const score = compose({ emotion: main, sections, tempo, tonic, movement, mode: minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico', seed: (h % 9973) + tempo });
+  const mode = bandGenre ? M.mode[minor ? 'minor' : 'major'] : minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico';
+  const score = compose({
+    emotion: main, sections, tempo, tonic, movement, mode, seed: (h % 9973) + tempo,
+    // con personas en el cuadro, la melodía canta (voces) y se mueve más por grados
+    ...(singable ? { lead: M?.vocal, singable } : null),
+  });
   // Tiempos de cada escena (para la cámara)
   const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
   score.timeline.forEach((sec, k) => {

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icono MASKABLE: fondo a sangre (sin esquinas transparentes) y todo el dibujo dentro de la
+       zona segura: círculo de radio 0,4 × 512 = 204,8 px centrado. Aquí el disco mide r = 160 px
+       (≈ 62,5 % del ancho), con margen para máscaras circulares, squircle y gota. -->
+  <defs>
+    <radialGradient id="g" cx="35%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#f2c77a"/>
+      <stop offset="0.45" stop-color="#c0624a"/>
+      <stop offset="1" stop-color="#2b3a6b"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0f0d0b"/>
+  <g transform="translate(256 256) scale(0.909) translate(-256 -256)">
+    <circle cx="256" cy="256" r="176" fill="url(#g)"/>
+    <path d="M120 300c40-50 80-50 120 0s80 50 120 0 60-40 72-30" fill="none" stroke="#f3ece1" stroke-width="22" stroke-linecap="round"/>
+    <path d="M150 220c30-30 60-30 90 0s60 30 90 0" fill="none" stroke="#f3ece1" stroke-opacity=".55" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>
