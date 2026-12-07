@@ -195,13 +195,14 @@ export function scheduleFx(ctx, out, e, master) {
       }
       break;
     }
-    case 'beats': { // dos voces que convergen al unísono: los batidos |f1 − f2| se frenan hasta desaparecer
+    case 'beats': { // dos voces que se encuentran: la octava se apaga y queda una sola nota, afinada
+      // (antes entraban a 7 Hz de distancia y sonaban como una flauta desafinada)
       const f = hz(e.midi || 69);
-      const a = ctx.createOscillator(); a.type = 'triangle'; a.frequency.value = f;
-      const b = ctx.createOscillator(); b.type = 'triangle';
-      b.frequency.setValueAtTime(f + 7, t); b.frequency.exponentialRampToValueAtTime(f + 0.01, t + dur * 0.85);
-      const g = env(ctx, t, { a: dur * 0.3, peak: 0.12, hold: dur * 0.4, r: dur * 0.3 });
-      a.connect(g); b.connect(g); g.connect(out);
+      const a = ctx.createOscillator(); a.type = 'sine'; a.frequency.value = f;
+      const b = ctx.createOscillator(); b.type = 'sine'; b.frequency.value = f * 2;
+      const g = env(ctx, t, { a: dur * 0.3, peak: 0.05, hold: dur * 0.4, r: dur * 0.3 });
+      const gb = ctx.createGain(); gb.gain.setValueAtTime(0.5, t); gb.gain.linearRampToValueAtTime(0.15, t + dur);
+      a.connect(g); b.connect(gb); gb.connect(g); g.connect(out);
       a.start(t); b.start(t); a.stop(t + dur + 0.1); b.stop(t + dur + 0.1);
       break;
     }

@@ -17,7 +17,7 @@ const CSP = [
   "font-src https://fonts.gstatic.com",
   withApi("img-src 'self' data: blob: https://upload.wikimedia.org"),
   "media-src 'self' blob:",
-  withApi("connect-src 'self' https://api.anthropic.com https://gleitz.github.io https://fonts.googleapis.com https://fonts.gstatic.com"),
+  withApi("connect-src 'self' https://api.anthropic.com https://gleitz.github.io https://geocoding-api.open-meteo.com https://archive-api.open-meteo.com https://fonts.googleapis.com https://fonts.gstatic.com"),
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",

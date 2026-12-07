@@ -118,9 +118,11 @@ export function initLive({
 
       <div class="row actions">
         <button id="live-start" class="primary big" type="button">Activar micrófono 🎙</button>
+        <button id="live-tab" type="button" hidden title="Elegí la pestaña donde suena Spotify, YouTube o cualquier música y marcá «Compartir audio»">Pintar otra pestaña 🎧</button>
         <button id="live-record" type="button" disabled>Grabar ●</button>
         <button id="live-stop" class="ghost" type="button" disabled>Detener ■</button>
       </div>
+      <p class="hint live-tab-hint" id="live-tab-hint" hidden>¿Tu música está en Spotify o YouTube? Ábrela en otra pestaña del navegador, toca «Pintar otra pestaña», elige esa pestaña y marca <strong>Compartir audio</strong>. Sinestesia solo escucha el sonido para pintar: no lo graba ni lo envía.</p>
       <div class="row downloads" id="live-downloads"></div>
       <p class="sr-only" id="live-sr" aria-live="polite" aria-atomic="true"></p>
     </div>
@@ -137,7 +139,7 @@ export function initLive({
     roll: $('live-roll'), bpm: $('live-bpm'), bpmSub: $('live-bpm-sub'), beat: $('live-beat'), bpmBox: $('live-bpm-box'),
     db: $('live-db'), dbFill: $('live-db-fill'), dbPeak: $('live-db-peak'), dyn: $('live-dyn'),
     style: $('live-style'), format: $('live-format'), announce: $('live-announce'),
-    start: $('live-start'), record: $('live-record'), stop: $('live-stop'),
+    start: $('live-start'), tab: $('live-tab'), tabHint: $('live-tab-hint'), record: $('live-record'), stop: $('live-stop'),
     sr: $('live-sr'), canvas: $('live-canvas'), badge: $('live-badge'),
     genreBox: $('live-genre-box'), genre: $('live-genre'), genreEmoji: $('live-genre-emoji'), genreSub: $('live-genre-sub'),
     genreSr: $('live-genre-sr'), genreAuto: $('live-genre-auto'),
@@ -500,6 +502,7 @@ export function initLive({
   function setButtons() {
     const ph = S.phase;
     el.start.disabled = ph !== 'idle';
+    el.tab.disabled = ph !== 'idle';
     el.stop.disabled = ph !== 'running';
     el.record.disabled = ph !== 'running' || !!S.rec;
     el.format.disabled = !!S.rec || ph === 'stopping';
@@ -526,23 +529,45 @@ export function initLive({
     S.stream = S.src = S.dest = S.analyzer = null;
   }
 
-  async function start() {
+  /**
+   * Fuente del sonido: el micrófono o el audio de otra pestaña (Spotify, YouTube…) con getDisplayMedia.
+   * Las plataformas de streaming no dejan leer su audio por API; compartir la pestaña sí, y es
+   * el usuario quien elige qué compartir. El video de la pestaña se descarta en el acto.
+   */
+  async function openSource(kind) {
+    if (kind === 'tab') {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        selfBrowserSurface: 'exclude', systemAudio: 'include', preferCurrentTab: false,
+      });
+      stream.getVideoTracks().forEach((t) => t.stop());
+      if (!stream.getAudioTracks().length) {
+        stream.getTracks().forEach((t) => t.stop());
+        throw Object.assign(new Error('no llegó audio: al elegir la pestaña marcá «Compartir audio de la pestaña».'), { name: 'NoAudio' });
+      }
+      return stream;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('este navegador no permite usar el micrófono (hace falta HTTPS).');
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  }
+
+  async function start(kind = 'mic') {
     if (S.phase !== 'idle') return; // evita abrir dos micrófonos por doble clic
     S.phase = 'starting';
+    S.kind = kind === 'tab' ? 'tab' : 'mic';
     setButtons();
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('este navegador no permite usar el micrófono (hace falta HTTPS).');
       const c = getContext();
-      S.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      S.stream = await openSource(S.kind);
       if (c.state === 'suspended') await c.resume().catch(() => {});
       S.src = c.createMediaStreamSource(S.stream);
       S.analyzer = new LiveAnalyzer(c, S.src);
       S.dest = c.createMediaStreamDestination();
       S.src.connect(S.dest); // solo para el video: nunca a los altavoces (evita acoples)
       S.stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => {
-        if (S.phase === 'running') { status('El micrófono se ha desconectado.', 'error'); stop(); }
+        if (S.phase === 'running') { status(S.kind === 'tab' ? 'Se dejó de compartir la pestaña.' : 'El micrófono se ha desconectado.', S.kind === 'tab' ? 'ok' : 'error'); stop(); }
       }));
       clearDownloads();
       S.tracker.reset(); S.genre = null; S.genreConf = 0; S.lastFrame = 0;
@@ -555,12 +580,13 @@ export function initLive({
       setButtons();
       sizeRoll();
       S.raf = requestAnimationFrame(loop);
-      status('Escuchando el micrófono… canta o toca algo.', 'busy');
+      status(S.kind === 'tab' ? 'Pintando lo que suena en la otra pestaña…' : 'Escuchando el micrófono… canta o toca algo.', 'busy');
     } catch (err) {
       release();
       S.phase = 'idle';
       setButtons();
-      status(`No se pudo usar el micrófono: ${micError(err)}`, 'error');
+      if (S.kind === 'tab') status(err?.name === 'NotAllowedError' ? 'No se compartió ninguna pestaña.' : `No pude escuchar la pestaña: ${err?.name === 'NoAudio' ? err.message : micError(err)}`, 'error');
+      else status(`No se pudo usar el micrófono: ${micError(err)}`, 'error');
     }
   }
 
@@ -610,7 +636,11 @@ export function initLive({
   }
   const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
-  el.start.addEventListener('click', start);
+  el.start.addEventListener('click', () => start('mic'));
+  // Compartir el audio de una pestaña: escritorio (Chrome, Edge); en el móvil no existe
+  const canTab = !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  el.tab.hidden = el.tabHint.hidden = !canTab;
+  el.tab.addEventListener('click', () => start('tab'));
   el.record.addEventListener('click', record);
   el.stop.addEventListener('click', stop);
   setButtons();

@@ -1214,3 +1214,29 @@ button.rec10::first-letter { color: #e5604d; }
 .community .g-acts { display: flex; gap: 2px; }
 .community .g-hide { min-height: 36px; padding: 4px 10px; font-size: 0.85rem; border-radius: 999px; background: transparent; color: var(--muted, #bcae9a); border-color: transparent; }
 .community .g-hide:hover { color: var(--ink, #f2e9da); }
+
+/* =====================================================================
+   MEDITAR y CLIMA
+   ===================================================================== */
+.medit-presets .chip, .chips .chip {
+  font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(242, 233, 218, 0.04); color: inherit; cursor: pointer;
+}
+.medit-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.medit-presets .chip[aria-checked="true"] { border-color: var(--accent, #d9a95b); background: rgba(217, 169, 91, 0.16); }
+.medit-info { font-size: 0.92rem; line-height: 1.5; }
+.medit-info .small, .clima-controls .small { font-size: 0.82rem; color: var(--muted); }
+.clima-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.clima-results button { width: 100%; text-align: left; }
+.clima-title { font-size: 1.05rem; margin: 4px 0 0; }
+.clima-year { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.clima-month {
+  display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--line); color: #fff; background: linear-gradient(160deg, var(--mc), rgba(0, 0, 0, 0.35));
+  font: inherit; font-size: 0.8rem;
+}
+.clima-month .mm { text-transform: capitalize; font-weight: 600; }
+.clima-month .me { font-size: 1.2rem; }
+.clima-month[aria-checked="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+.row .grow { flex: 1; }
+@media (max-width: 520px) { .clima-year { grid-template-columns: repeat(4, 1fr); } }

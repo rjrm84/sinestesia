@@ -10,7 +10,7 @@
 const BASE = () => `${location.origin}${location.pathname}`;
 export const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const MODES = { emocion: 'tab-emotion', musica: 'tab-music', cuadro: 'tab-paint', vivo: 'tab-live' };
+const MODES = { emocion: 'tab-emotion', musica: 'tab-music', cuadro: 'tab-paint', vivo: 'tab-live', meditar: 'tab-medit', clima: 'tab-clima' };
 export const tabForMode = (m) => MODES[m];
 
 /** Lee el reto de la URL actual. */
