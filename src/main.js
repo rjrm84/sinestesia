@@ -1,5 +1,6 @@
 // Primero: platform.js lee (y quita) ?source=twa de la URL al cargarse, antes de que nadie más la toque.
 import { canSellDigitalGoods, withoutUpsell } from './platform.js';
+import { narrator } from './ui/narrator.js';
 import { analyzeBuffer, LiveAnalyzer } from './audio/features.js';
 import { Painter, STYLE_NAMES } from './paint/painter.js';
 import { OilPainter } from './paint/oil.js';
@@ -7,7 +8,6 @@ import { heuristicDirection } from './paint/direction.js';
 import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compose/image.js';
 import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
-import { READINGS } from './library/readings.js';
 import { paintFigures } from './paint/figures.js';
 import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
@@ -134,6 +134,7 @@ function selectTab(tab) {
     t.tabIndex = on ? 0 : -1;
     $(t.getAttribute('aria-controls')).hidden = !on;
   }
+  loadPanel(tab.id);
   tab.focus();
 }
 tabs.forEach((t, i) => {
@@ -144,6 +145,14 @@ tabs.forEach((t, i) => {
     e.preventDefault();
     selectTab(tabs[k]);
   });
+});
+
+// Enlaces internos a otra pestaña (p. ej. «Pintar otra pestaña» desde la sección de música)
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('[data-goto]');
+  if (!a || !$(a.dataset.goto)) return;
+  e.preventDefault();
+  selectTab($(a.dataset.goto));
 });
 
 // ---------- Ajustes de IA ----------
@@ -382,7 +391,7 @@ function plaqueFor(id, dir, movement) {
   };
 }
 
-async function startEmotion(record, { seconds, share10 = false } = {}) {
+async function startEmotion(record, { seconds, share10 = false, preset } = {}) {
   const c = emotionGraph(); // dentro del gesto: desbloquea el audio en iOS/Android
   if (emo.busy) return;
   if (emo.raf) await finishEmotion(false, { quiet: true });
@@ -396,15 +405,21 @@ async function startEmotion(record, { seconds, share10 = false } = {}) {
   const id = emo.id;
   const e = EMOTIONS[id];
   try {
-    const intensity = Number($('emo-intensity').value);
+    const intensity = preset?.intensity ?? Number($('emo-intensity').value);
     const seed = (Date.now() / 1000) | 0;
-    const movement = $('emo-movement').value || undefined;
-    const secs = seconds || Number($('emo-seconds').value) || 15;
+    const movement = (preset ? preset.movement : $('emo-movement').value) || undefined;
+    const secs = seconds || preset?.seconds || Number($('emo-seconds').value) || 15;
     const { tempo, score } = composeFitted(id, { intensity, seconds: secs, seed, movement });
+    // Lecturas externas (el clima de un mes): sus eventos sonoros (lluvia, viento, nieve) entran en la pieza
+    for (const f of preset?.fx || []) {
+      const t = 0.3 + Math.max(0, Math.min(1, f.at || 0)) * score.duration * 0.8;
+      score.events.push({ ...f, k: 'fx', t, dur: Math.min(f.dur || 4, Math.max(1, score.duration - t)) });
+    }
     const format = share10 ? 'v' : $('emo-format').value;
     setCanvasFormat(eCanvas, format);
     const dir = { ...emotionDirection(id, intensity), tempo, tonic: EMOTIONS[id].tonic, movement: movement ? MOVEMENTS[movement].paint : undefined };
     if (movement) dir.title = `${EMOTIONS[id].label} · ${MOVEMENTS[movement].label}`;
+    if (preset?.title) { dir.title = preset.title; dir.interpretation = preset.text || dir.interpretation; }
     // Sin movimiento elegido: óleo con claroscuro (direccion-arte.json). Con movimiento: su estilo.
     emo.painter = movement ? new Painter(eCanvas, dir) : new OilPainter(eCanvas, { ...dir, emotion: id });
     eCanvas.setAttribute('aria-label', `Pintura: ${dir.title}`);
@@ -932,7 +947,8 @@ $('paint-analyze').addEventListener('click', async () => {
   try {
     status('Mirando el cuadro…', 'busy');
     // Obra de la galería: lectura curada de lo que PASA en la escena (no solo sus colores)
-    const curated = paint.artSlug && READINGS[paint.artSlug];
+    // las lecturas curadas (36 obras) se cargan al analizar, no en el arranque
+    const curated = paint.artSlug && (await import('./library/readings.js')).READINGS[paint.artSlug];
     let comp = curated ? structuredClone(curated) : analyzePainting(paint.img);
     let source = curated ? 'Lectura de la escena: qué pasa en cada zona del cuadro' : 'Lectura de color, luz y bordes (sin IA)';
     let aiFailed = false, fromAI = false;
@@ -982,6 +998,26 @@ function renderPaintReading(source, fromAI = false) {
   $('paint-desc').textContent = `${c.title}. ${c.reading} Escenas: ${c.scenes.map((s) => `${s.name}: ${s.description}`).join('. ')}.`;
 }
 
+// La obra te habla: narración con la voz del navegador (no entra en el video grabado)
+const voiceOn = () => narrator.supported() && $('paint-voice')?.checked;
+// Silenciar la voz en cualquier momento (también a mitad del recorrido): botón 🔊/🔇 y casilla sincronizados
+function setVoice(on) {
+  $('paint-voice').checked = on;
+  const b = $('paint-voice-btn');
+  b.setAttribute('aria-pressed', String(on));
+  b.textContent = on ? '🔊 Voz' : '🔇 Voz';
+  if (!on) narrator.stop();
+  try { localStorage.setItem('sinestesia.voice', on ? '1' : '0'); } catch { /* sin almacenamiento */ }
+}
+if (!narrator.supported()) $('paint-voice-field').hidden = $('paint-voice-btn').hidden = true;
+else {
+  let saved = null;
+  try { saved = localStorage.getItem('sinestesia.voice'); } catch { /* nada */ }
+  setVoice(saved !== '0');
+  $('paint-voice').addEventListener('change', (e) => setVoice(e.target.checked));
+  $('paint-voice-btn').addEventListener('click', () => setVoice(!$('paint-voice').checked));
+}
+
 async function startPaint(record) {
   if (!paint.img || !paint.comp || paint.tour?.raf || paint.busy) return;
   const c = ctx();
@@ -1003,14 +1039,17 @@ async function startPaint(record) {
     }
     paint.tour.play(paint.img, paint.comp, {
       onScene: (i, sc) => {
+        if (voiceOn() && sc) narrator.say(`${sc.name}. ${sc.description}`);
         items.forEach((li, k) => {
           li.classList.toggle('active', k === i);
           if (k === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
         });
         if (sc) $('paint-desc').textContent = `Escena ${i + 1} de ${items.length}: ${sc.name}. ${sc.description}`;
       },
-      onEnd: () => { if (gen === paint.gen) finishPaint(true); },
+      onEnd: () => { narrator.stop(); if (gen === paint.gen) finishPaint(true); },
     });
+    // introducción breve (título y primera frase de la lectura): termina antes de la primera escena
+    if (voiceOn()) narrator.say(`${paint.comp.title}. ${String(paint.comp.reading || '').split(/(?<=[.!?])\s/)[0]}`);
     if (record) paint.rec = makeRecorder(pCanvas, paint.tour.stream.stream, { endCard: { title: paint.comp?.title, cta: '¿Cómo suena tu cuadro favorito?' } });
     $('paint-stop').disabled = false;
     status(record ? 'Recorriendo y grabando…' : 'Recorriendo el cuadro…', 'busy');
@@ -1046,6 +1085,7 @@ async function finishPaint(done) {
   }
 }
 function stopPaint() {
+  narrator.stop();
   if (!paint.tour?.raf) return;
   paint.tour.stop();
   finishPaint(false);
@@ -1058,6 +1098,33 @@ $('paint-stop').addEventListener('click', stopPaint);
 // =====================================================================
 // EN VIVO (MICRÓFONO): notas cantadas, color, afinación, BPM e intensidad
 // =====================================================================
+// Meditar y Clima se cargan la primera vez que se abre su pestaña (no pesan en el arranque)
+// (declaraciones de función: selectTab puede llamarla desde cualquier punto del arranque)
+function loadPanel(id) {
+  const load = {
+    'tab-medit': () => import('./ui/meditate.js').then((m) => m.initMeditate({ getContext: ctx, status, addDownload, Recorder, setCanvasFormat })),
+    'tab-clima': () => import('./ui/climate.js').then((m) => m.initClimate(climateOpts)),
+  }[id];
+  loadPanel.done ||= new Set();
+  if (!load || loadPanel.done.has(id)) return;
+  loadPanel.done.add(id);
+  // en la vuelta siguiente: climateOpts ya está definido aunque la pestaña se abra durante el arranque
+  Promise.resolve().then(load).catch(() => { loadPanel.done.delete(id); status('No pude cargar esta sección. Revisa la conexión.', 'error'); });
+}
+// Con la app ya abierta y en reposo se bajan estas partes, para que queden en caché y funcionen sin conexión
+const idle = window.requestIdleCallback || ((f) => setTimeout(f, 4000));
+window.addEventListener('load', () => idle(() => {
+  Promise.allSettled([import('./ui/meditate.js'), import('./ui/climate.js'), import('./library/readings.js')]);
+}), { once: true });
+const climateOpts = ({
+  status,
+  // un mes del clima se escucha y se pinta con todo el modo Emoción (video, compartir, galería)
+  play: (r) => {
+    selectTab($('tab-emotion'));
+    selectEmotion(r.emotion);
+    startEmotion(false, { preset: r });
+  },
+});
 initLive({
   getContext: ctx, status, addDownload, pngDownload, setCanvasFormat, Painter, Recorder, heuristicDirection, STYLE_NAMES,
   noteColor, chromaColor, rgbCss, NOTE_NAMES_ES,

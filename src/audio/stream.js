@@ -4,6 +4,7 @@
 // música arranque en menos de un segundo; si las muestras grabadas tardan, ese primer tramo
 // sale con la orquesta sintética liviana y los siguientes ya usan las grabaciones.
 
+import { scheduleFx } from './fx.js';
 import { SampleBank, SampledOrchestra, requestsFor, warmup } from './sampler.js';
 import { Orchestra } from './orchestra.js';
 import { schedule } from '../compose/emotion.js';
@@ -78,7 +79,9 @@ export class ScoreStream {
     const seconds = Math.min(24, end - a + TAIL);
     const off = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
     const orch = useSamples ? new SampledOrchestra(off, bank) : new Orchestra(off);
-    schedule(orch, { ...this.score, events: evs }, -a);
+    schedule(orch, { ...this.score, events: evs.filter((e) => e.k !== 'fx') }, -a);
+    // eventos sonoros (lluvia, viento, campana…): a la salida maestra, como en renderScore
+    for (const e of evs) if (e.k === 'fx') scheduleFx(off, orch.out, { ...e, t: e.t - a }, orch.out);
     return off.startRendering();
   }
 

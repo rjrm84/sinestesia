@@ -65,6 +65,8 @@
     <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" tabindex="-1" aria-label="Música a pintura"><span class="ti" aria-hidden="true">♪</span><span class="tl">Música</span></button>
     <button role="tab" id="tab-paint" aria-controls="panel-paint" aria-selected="false" tabindex="-1" aria-label="Pintura a música"><span class="ti" aria-hidden="true">▣</span><span class="tl">Cuadro</span></button>
     <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="false" tabindex="-1" aria-label="En vivo con micrófono"><span class="ti" aria-hidden="true">◉</span><span class="tl">En vivo</span></button>
+    <button role="tab" id="tab-medit" aria-controls="panel-medit" aria-selected="false" tabindex="-1" aria-label="Meditar con frecuencias"><span class="ti" aria-hidden="true">☯</span><span class="tl">Meditar</span></button>
+    <button role="tab" id="tab-clima" aria-controls="panel-clima" aria-selected="false" tabindex="-1" aria-label="El clima de tu ciudad, mes a mes"><span class="ti" aria-hidden="true">☂</span><span class="tl">Clima</span></button>
   </div></nav>
 
   <main id="main">
@@ -106,6 +108,7 @@
         <section class="library" aria-labelledby="music-lib-title">
           <h2 id="music-lib-title">1 · Elegí una pieza de la biblioteca</h2>
           <p class="hint small">Se interpretan aquí mismo, sin descargar nada: clásicas de dominio público y temas originales de varios géneros.</p>
+          <p class="hint small">¿Tu canción está en Spotify o YouTube? Ve a <a href="?modo=vivo" data-goto="tab-live">En vivo</a> y toca «Pintar otra pestaña»: el cuadro se pinta mientras suena.</p>
           <div id="music-library" class="lib-list"></div>
         </section>
         <label class="drop">
@@ -156,6 +159,7 @@
         </label>
         <div class="row">
           <label class="check"><input id="paint-ai" type="checkbox" checked aria-describedby="paint-ai-note" /> Leer con Claude (visión)</label>
+          <label class="check" id="paint-voice-field"><input id="paint-voice" type="checkbox" checked /> La obra te habla (una voz narra cada escena)</label>
           <label class="field inline"><span>Formato</span>
             <select id="paint-format"><option value="h">Horizontal 16:9</option><option value="v">Vertical 9:16</option><option value="s">Cuadrado 1:1</option></select>
           </label>
@@ -171,6 +175,7 @@
           <button id="paint-play" class="primary" disabled>3 · Recorrer y tocar ▶</button>
           <button id="paint-record" disabled>Tocar y grabar video ●</button>
           <button id="paint-stop" class="ghost" disabled>Detener ■</button>
+          <button id="paint-voice-btn" class="ghost" type="button" aria-pressed="true" title="Silenciar o activar la voz que narra">🔊 Voz</button>
           <button id="paint-share" class="ghost" type="button" disabled>Compartir reto 🔗</button>
         </div>
         <div class="row downloads" id="paint-downloads"></div>
@@ -196,6 +201,12 @@
       </div>
       <figure class="stage"><canvas id="live-canvas" width="1280" height="720" role="img" aria-label="Lienzo en vivo: pintura generada con el sonido del micrófono"></canvas></figure>
     </section>
+
+    <!-- MEDITAR -->
+    <section id="panel-medit" role="tabpanel" aria-labelledby="tab-medit" class="panel" hidden></section>
+
+    <!-- CLIMA -->
+    <section id="panel-clima" role="tabpanel" aria-labelledby="tab-clima" class="panel" hidden></section>
   </main>
 
   <aside id="daily" class="daily" aria-labelledby="daily-title" hidden>
