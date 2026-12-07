@@ -71,7 +71,7 @@ Primera versión para Android:
 - **Tipo**: Aplicación
 - **Categoría**: Música y audio (alternativa: Arte y diseño)
 - **Etiquetas** (Play Console → Etiquetas de la tienda; elegir hasta 5 de la lista que ofrezca la consola): Creación de música · Arte · Dibujo y pintura · Instrumentos musicales · Relajación
-- **Correo de contacto** (obligatorio y público): [EMAIL DE CONTACTO]
+- **Correo de contacto** (obligatorio y público): rjrm84@gmail.com
 - **Sitio web**: https://rjrm84.github.io/sinestesia/
 - **Política de privacidad**: https://rjrm84.github.io/sinestesia/privacidad.html
 

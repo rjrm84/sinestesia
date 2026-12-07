@@ -39,7 +39,7 @@ const readPainting = async (...a) => (await loadAI()).readPainting(...a);
 
 const $ = (id) => document.getElementById(id);
 /** Correo de contacto (reportes de la IA). Único sitio: reemplazar junto con privacidad.html y terminos.html. */
-const CONTACT_EMAIL = '[EMAIL DE CONTACTO]';
+const CONTACT_EMAIL = 'rjrm84@gmail.com';
 const FORMATS = { h: [1280, 720], v: [720, 1280], s: [1080, 1080] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

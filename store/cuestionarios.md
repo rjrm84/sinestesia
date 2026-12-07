@@ -6,7 +6,7 @@
 > Las preguntas exactas de la consola cambian de vez en cuando; estas son las respuestas de fondo.
 
 ## 1. Política de privacidad
-URL: `https://rjrm84.github.io/sinestesia/privacidad.html` (completar antes `[EMAIL DE CONTACTO]` y `[NOMBRE DEL RESPONSABLE]`).
+URL: `https://rjrm84.github.io/sinestesia/privacidad.html`.
 
 ## 2. Acceso a la app
 «Toda la funcionalidad está disponible sin restricciones de acceso» (no hay cuentas ni inicio de sesión).
@@ -19,7 +19,7 @@ URL: `https://rjrm84.github.io/sinestesia/privacidad.html` (completar antes `[EM
 - ¿Podría atraer a niños sin querer? Responder con honestidad: el estilo es artístico y adulto; si la consola lo marca como atractivo para niños, se pide una revisión adicional (ver docs/PLAYSTORE.md, riesgos).
 
 ## 5. Clasificación de contenido (cuestionario IARC)
-- Correo: [EMAIL DE CONTACTO]
+- Correo: rjrm84@gmail.com
 - **Categoría**: «Todos los demás tipos de apps» (no es juego). Alternativa si la consola insiste por la galería: «Redes sociales, foros, blogs y contenido generado por usuarios».
 - Violencia: **No** en contenido propio. *Nota*: la biblioteca incluye obras clásicas de dominio público con escenas dramáticas (Goya, «Saturno devorando a su hijo», «El 3 de mayo de 1808»; Géricault, «La balsa de la Medusa»). Son pinturas históricas, no gráficas ni realistas; si la pregunta pide «representaciones de violencia en obras artísticas o históricas», responder **Sí, no realista / fantasía o artística** — como mucho sube a PEGI 7 / Everyone 10+.
 - Miedo / horror: No (o «Sí, leve» si se considera «El grito» o «La isla de los muertos»; no cambia la clasificación general).
@@ -41,7 +41,7 @@ URL: `https://rjrm84.github.io/sinestesia/privacidad.html` (completar antes `[EM
 | --- | --- |
 | ¿Tu app recoge o comparte alguno de los tipos de datos de usuario requeridos? | **Sí** |
 | ¿Todos los datos se cifran en tránsito? | **Sí** (todo va por HTTPS/TLS) |
-| ¿Ofreces una forma de solicitar la eliminación de datos? | **Sí** — por correo a [EMAIL DE CONTACTO] (no hay cuentas). Los contadores de cuotas se borran en ≤ 30 días |
+| ¿Ofreces una forma de solicitar la eliminación de datos? | **Sí** — por correo a rjrm84@gmail.com (no hay cuentas). Los contadores de cuotas se borran en ≤ 30 días |
 
 ### Tipos de datos
 | Categoría → tipo | ¿Recogido? | ¿Compartido? | Efímero | Obligatorio u opcional | Finalidad |
