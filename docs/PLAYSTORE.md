@@ -21,7 +21,7 @@ icono, el nombre, los accesos directos o los requisitos de API.
 | `public/icons/icon-monochrome-512.png` | Icono monocromo para iconos temáticos de Android 13+ |
 | `public/icons/shortcuts/*-96.png` | Iconos de los accesos directos (Emoción, Cuadro, Micrófono) |
 | `public/icons/screens/*.jpg` | Capturas reales para el manifest (narrow 1080×1920 y wide 1920×1080) |
-| `public/privacidad.html`, `public/terminos.html` | Política de privacidad y términos (ES + resumen EN). **Completar `[EMAIL DE CONTACTO]` y `[NOMBRE DEL RESPONSABLE]`** |
+| `public/privacidad.html`, `public/terminos.html` | Política de privacidad y términos (ES + resumen EN). Contacto: rjrm84@gmail.com |
 | `src/platform.js` | `isTWA()`, `platform()`, `canSellDigitalGoods()` |
 | `android/twa-manifest.json` | Configuración de Bubblewrap lista |
 | `android/assetlinks.template.json` | Plantilla de Digital Asset Links |
@@ -106,9 +106,8 @@ Otros detalles para el equipo:
 ## 3. Pasos para la persona dueña (en orden)
 
 ### Paso 1 · Completar los textos legales y desplegar la web
-1. En `public/privacidad.html` y `public/terminos.html`, reemplazar `[EMAIL DE CONTACTO]` y
-   `[NOMBRE DEL RESPONSABLE]`.
-2. Integrar lo del apartado 1 en `main.js`, hacer *merge* y desplegar (GitHub Actions → Pages).
+1. ✓ Hecho: el contacto (rjrm84@gmail.com) ya está en la app, la privacidad y los términos.
+2. ✓ Hecho: fusionado y desplegado en Pages.
 3. Comprobar que responden:
    ```bash
    curl -sI https://rjrm84.github.io/sinestesia/privacidad.html | head -1
