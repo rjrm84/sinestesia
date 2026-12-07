@@ -240,4 +240,139 @@ export const READINGS = {
       sc('La niña', 'En el centro, una niña de blanco mira hacia nosotros.', [0.45, 0.35, 0.15, 0.4], 'amor', ['Gmaj7', 'Am7', 'D7', 'G'], 0.85, { brightness: 0.8 }),
     ],
   },
+  'la-gioconda': {
+    title: 'La sonrisa que no se deja leer', key: 'Fa mayor', mode: 'major', tempo: 60, movement: 'renacimiento', instrument: 'pad',
+    reading: 'Una mujer sentada en un balcón nos mira con una sonrisa que cambia según dónde mires. Detrás, un paisaje imposible de caminos y ríos se pierde en la niebla (sfumato). No pasa nada y, sin embargo, todo está en suspenso.',
+    scenes: [
+      sc('El paisaje', 'Caminos y ríos que se pierden en una bruma azul.', [0.0, 0.05, 1.0, 0.4], 'misterio', ['Dm', 'Bb'], 0.35, { fx: [{ kind: 'wind', at: 0, dur: 10 }] }),
+      sc('Las manos', 'Las manos cruzadas, quietas, en reposo.', [0.2, 0.7, 0.65, 0.3], 'calma', ['F', 'C'], 0.4),
+      sc('La mirada', 'Los ojos que nos siguen desde cualquier lugar.', [0.3, 0.15, 0.4, 0.2], 'incertidumbre', ['Am', 'Dm', 'Gm', 'C'], 0.6),
+      sc('La sonrisa', 'Una sonrisa apenas: ¿alegre, triste, irónica?', [0.35, 0.3, 0.3, 0.12], 'amor', ['Fmaj7', 'Dm7', 'Bbmaj7', 'C'], 0.8, { brightness: 0.7, fx: [{ kind: 'bell', at: 0.5, midi: 77 }] }),
+    ],
+  },
+  'las-meninas': {
+    title: 'El pintor que nos pinta a nosotros', key: 'Re mayor', mode: 'major', tempo: 72, movement: 'barroco', instrument: 'pad',
+    reading: 'La infanta Margarita, rodeada de sus damas, una enana y un perro, se vuelve hacia nosotros. Velázquez se pinta a sí mismo frente a un lienzo enorme, y en el espejo del fondo aparecen los reyes: estamos donde están ellos. Un hombre se detiene en la puerta iluminada.',
+    scenes: [
+      sc('El pintor', 'Velázquez, pincel en mano, nos mira por encima del lienzo.', [0.15, 0.48, 0.2, 0.3], 'misterio', ['Bm', 'G', 'A'], 0.45),
+      sc('El espejo', 'En el fondo, el reflejo borroso del rey y la reina.', [0.36, 0.5, 0.1, 0.12], 'incertidumbre', ['Em', 'F#'], 0.5, { fx: [{ kind: 'bell', at: 0.3, midi: 74 }] }),
+      sc('La puerta', 'Un hombre se detiene en una escalera llena de luz.', [0.5, 0.5, 0.12, 0.2], 'nostalgia', ['G', 'D'], 0.4),
+      sc('El perro', 'Un mastín dormido al que un niño pisa con el pie.', [0.65, 0.78, 0.3, 0.2], 'calma', ['D', 'Em', 'A'], 0.35),
+      sc('La infanta', 'La niña de blanco en el centro, toda la luz sobre ella.', [0.38, 0.6, 0.2, 0.32], 'alegria', ['D', 'G', 'A7', 'D'], 0.85, { brightness: 0.8 }),
+    ],
+  },
+  'la-ronda-de-noche': {
+    title: 'La compañía sale a marchar', key: 'Re mayor', mode: 'major', tempo: 104, movement: 'barroco', instrument: 'pad',
+    reading: 'Una compañía de milicianos sale de la sombra en desorden: el capitán da la orden, un tambor redobla, alguien carga un mosquete, ondea la bandera y una niña iluminada lleva una gallina colgada. Todo se mueve hacia nosotros.',
+    scenes: [
+      sc('La bandera', 'El abanderado alza el estandarte en la oscuridad.', [0.15, 0.05, 0.15, 0.45], 'nostalgia', ['Bm', 'G', 'A'], 0.45),
+      sc('La niña', 'Una niña de oro, iluminada, entre los soldados.', [0.26, 0.5, 0.1, 0.25], 'misterio', ['G', 'Em', 'F#'], 0.5, { fx: [{ kind: 'bell', at: 0.3, midi: 78 }] }),
+      sc('El tambor', 'Un tambor redobla a la derecha: la compañía se pone en marcha.', [0.85, 0.5, 0.15, 0.35], 'euforia', ['D', 'A', 'D', 'A'], 0.7, { fx: [{ kind: 'tick', at: 0, dur: 10, bpm: 104 }] }),
+      sc('El capitán', 'El capitán de negro y su teniente de amarillo avanzan hacia nosotros.', [0.4, 0.3, 0.3, 0.65], 'euforia', ['D', 'G', 'A', 'D'], 0.95, { brightness: 0.7, fx: [{ kind: 'impact', at: 0.05 }] }),
+    ],
+  },
+  'el-columpio': {
+    title: 'Un juego en el jardín', key: 'La mayor', mode: 'major', tempo: 96, movement: 'rococo', instrument: 'pad',
+    reading: 'En un jardín frondoso, una joven de rosa se balancea en un columpio y lanza al aire un zapato. Un enamorado escondido entre las flores la mira, mientras un hombre mayor tira de las cuerdas sin enterarse. Es frívolo, ligero y travieso.',
+    scenes: [
+      sc('El jardín', 'Árboles enormes, luz verde y dorada.', [0.0, 0.25, 0.45, 0.45], 'calma', ['A', 'D'], 0.35, { fx: [{ kind: 'wind', at: 0, dur: 8 }] }),
+      sc('El cielo', 'Una nube gris crece a la derecha.', [0.55, 0.15, 0.45, 0.4], 'incertidumbre', ['F#m', 'Bm', 'E'], 0.4),
+      sc('Los de abajo', 'Un enamorado entre las flores y un hombre que tira de las cuerdas.', [0.25, 0.85, 0.6, 0.15], 'amor', ['D', 'E', 'C#m', 'F#m'], 0.6),
+      sc('El columpio', 'Ella vuela por el aire y su zapato sale disparado.', [0.3, 0.75, 0.15, 0.13], 'alegria', ['A', 'E7', 'A', 'D'], 0.9, { brightness: 0.8, fx: [{ kind: 'doppler', at: 0.2, dur: 3 }] }),
+    ],
+  },
+  'el-almuerzo-de-los-remeros': {
+    title: 'Una tarde entre amigos', key: 'Sol mayor', mode: 'major', tempo: 108, movement: 'impresionismo', instrument: 'pad',
+    reading: 'Amigos comen y charlan bajo un toldo a orillas del Sena. Hay vino, uvas, risas; una joven juega con un perrito, otros coquetean, el río brilla detrás. Es la alegría sin prisa de una tarde de verano.',
+    scenes: [
+      sc('El río', 'Detrás de las hojas, el río brilla con barcas.', [0.3, 0.0, 0.4, 0.3], 'calma', ['G', 'Cmaj7'], 0.35, { fx: [{ kind: 'drops', at: 0, dur: 8 }] }),
+      sc('La mesa', 'Botellas, copas y uvas sobre el mantel blanco.', [0.15, 0.6, 0.5, 0.4], 'alegria', ['G', 'Em', 'C', 'D'], 0.6),
+      sc('El perrito', 'Una joven con sombrero de flores juega con un perrito.', [0.05, 0.4, 0.3, 0.35], 'amor', ['Cmaj7', 'Bm7', 'Am7', 'D7'], 0.65),
+      sc('La charla', 'A la derecha todos hablan, ríen y se miran.', [0.55, 0.15, 0.45, 0.75], 'euforia', ['G', 'C', 'D', 'G'], 0.9, { brightness: 0.85 }),
+    ],
+  },
+  'los-girasoles': {
+    title: 'Flores que arden', key: 'Mi mayor', mode: 'major', tempo: 92, movement: 'postimpresionismo', instrument: 'pad',
+    reading: 'Quince girasoles en un jarrón, pintados con amarillos espesos sobre un fondo amarillo. Algunos están en plena flor, otros se marchitan y dejan caer sus pétalos: la vida entera en un ramo.',
+    scenes: [
+      sc('El jarrón', 'Un jarrón de barro sobre la mesa.', [0.3, 0.65, 0.4, 0.3], 'calma', ['E', 'A'], 0.4),
+      sc('Los marchitos', 'Girasoles que se doblan y pierden los pétalos.', [0.0, 0.35, 0.4, 0.35], 'nostalgia', ['C#m', 'A', 'B'], 0.5),
+      sc('Las flores abiertas', 'Coronas de pétalos que parecen llamas.', [0.25, 0.05, 0.6, 0.45], 'euforia', ['E', 'B', 'C#m', 'A'], 0.9, { brightness: 0.9 }),
+    ],
+  },
+  'la-torre-de-babel': {
+    title: 'La torre que no se terminó', key: 'Do menor', mode: 'minor', tempo: 80, movement: 'renacimiento', instrument: 'pad',
+    reading: 'Una torre gigantesca sube en espiral hasta las nubes, llena de arcos, grúas y obreros diminutos. En primer plano el rey Nimrod visita la obra; a la derecha llegan barcos con materiales. La torre ya se está desmoronando: la ambición humana que nunca termina.',
+    scenes: [
+      sc('El rey', 'Nimrod y su séquito, abajo a la izquierda; los canteros se arrodillan.', [0.0, 0.75, 0.35, 0.25], 'ira', ['Cm', 'Ab', 'G'], 0.55),
+      sc('El puerto', 'Barcos que traen piedra y madera.', [0.7, 0.6, 0.3, 0.4], 'calma', ['Eb', 'Bb'], 0.4, { fx: [{ kind: 'drops', at: 0, dur: 6 }] }),
+      sc('Las grúas', 'Ruedas de madera, poleas, obreros diminutos.', [0.25, 0.3, 0.5, 0.45], 'incertidumbre', ['Fm', 'Cm', 'G'], 0.65, { fx: [{ kind: 'tick', at: 0, dur: 10, bpm: 80 }] }),
+      sc('La cima', 'La torre se pierde entre las nubes y ya se agrieta.', [0.35, 0.0, 0.3, 0.3], 'miedo', ['Ab', 'Fm', 'G', 'Cm'], 0.9, { fx: [{ kind: 'riser', at: 0.1, dur: 6 }, { kind: 'impact', at: 0.7 }] }),
+    ],
+  },
+  'fuji-rojo': {
+    title: 'La montaña al amanecer', key: 'Re mayor', mode: 'major', tempo: 56, movement: 'ukiyoe', instrument: 'pad',
+    reading: 'El monte Fuji se enrojece con el primer sol de una mañana de verano, bajo un cielo con nubes en hileras. No hay personas: solo la montaña, enorme y serena.',
+    scenes: [
+      sc('El bosque', 'Una franja de bosque verde a los pies.', [0.0, 0.8, 1.0, 0.2], 'calma', ['D', 'G'], 0.3, { fx: [{ kind: 'wind', at: 0, dur: 10 }] }),
+      sc('Las nubes', 'Nubes en hileras, como olas en el cielo.', [0.0, 0.0, 1.0, 0.35], 'nostalgia', ['Bm', 'G'], 0.45),
+      sc('La cumbre', 'La montaña roja con la nieve en la cima.', [0.2, 0.25, 0.6, 0.6], 'calma', ['D', 'Em', 'G', 'D'], 0.8, { brightness: 0.7, fx: [{ kind: 'bell', at: 0.4, midi: 74 }] }),
+    ],
+  },
+  'amarillo-rojo-azul': {
+    title: 'Colores que suenan', key: 'Do mayor', mode: 'major', tempo: 100, movement: 'abstracto', instrument: 'pad',
+    reading: 'Kandinsky oía los colores: el amarillo como una trompeta, el azul como un órgano grave. A la izquierda, un rectángulo amarillo y líneas finas; a la derecha, un gran círculo azul y oscuro; en medio, una cara de perfil hecha de formas. Es una composición musical para los ojos.',
+    scenes: [
+      sc('El amarillo', 'Un rectángulo amarillo y vertical, agudo como una trompeta.', [0.0, 0.1, 0.35, 0.7], 'euforia', ['C', 'G', 'D'], 0.6, { fx: [{ kind: 'bell', at: 0.2, midi: 84 }] }),
+      sc('El rostro', 'En el centro, un perfil hecho de líneas y curvas.', [0.35, 0.2, 0.3, 0.6], 'misterio', ['Am', 'F', 'E'], 0.55),
+      sc('El azul', 'Un círculo azul profundo, grave como un órgano.', [0.6, 0.1, 0.4, 0.8], 'calma', ['F', 'Dm', 'Am', 'G'], 0.9, { fx: [{ kind: 'drone', at: 0, dur: 12 }] }),
+    ],
+  },
+  'composicion-con-rojo-azul-y-amarillo': {
+    title: 'Equilibrio en rectángulos', key: 'Do mayor', mode: 'major', tempo: 112, movement: 'minimalismo', instrument: 'pad',
+    reading: 'Líneas negras rectas, un gran cuadrado rojo, un pequeño cuadrado azul y un rectángulo amarillo. Mondrian busca el equilibrio puro: nada sobra y nada se mueve, pero todo vibra.',
+    scenes: [
+      sc('El azul', 'Un cuadrado azul pequeño, abajo a la izquierda.', [0.0, 0.7, 0.3, 0.3], 'calma', ['Am', 'F'], 0.45),
+      sc('El amarillo', 'Un rectángulo amarillo en el borde de abajo.', [0.9, 0.85, 0.1, 0.15], 'alegria', ['C', 'G'], 0.5, { fx: [{ kind: 'tick', at: 0, dur: 8, bpm: 112 }] }),
+      sc('El rojo', 'Un gran cuadrado rojo que domina todo el cuadro.', [0.25, 0.0, 0.75, 0.7], 'euforia', ['C', 'F', 'G', 'C'], 0.85, { brightness: 0.8 }),
+    ],
+  },
+  'los-grandes-caballos-azules': {
+    title: 'Caballos de otro mundo', key: 'Si bemol mayor', mode: 'major', tempo: 88, movement: 'expresionismo', instrument: 'pad',
+    reading: 'Tres caballos azules, enormes y curvos, se apretujan delante de colinas rojas. Para Franz Marc el azul era lo espiritual y lo masculino: los caballos no son reales, son un sueño de pureza y fuerza.',
+    scenes: [
+      sc('Las colinas', 'Colinas rojas y amarillas que ondulan detrás.', [0.0, 0.0, 1.0, 0.35], 'misterio', ['Gm', 'Eb'], 0.45),
+      sc('El árbol', 'Un árbol rojo y verde a la derecha.', [0.8, 0.1, 0.2, 0.6], 'incertidumbre', ['Cm', 'F'], 0.5),
+      sc('Los caballos', 'Tres cuerpos azules que forman una sola curva.', [0.05, 0.3, 0.85, 0.7], 'euforia', ['Bb', 'F', 'Gm', 'Eb'], 0.9, { brightness: 0.7, fx: [{ kind: 'riser', at: 0.2, dur: 4 }] }),
+    ],
+  },
+  'paseo-a-orillas-del-mar': {
+    title: 'El viento en la playa', key: 'Mi bemol mayor', mode: 'major', tempo: 84, movement: 'impresionismo', instrument: 'pad',
+    reading: 'Dos mujeres vestidas de blanco caminan por la orilla en Valencia. El viento les agita los velos y la sombrilla; el sol del Mediterráneo hace azul la sombra sobre la tela. Es luz, brisa y verano.',
+    scenes: [
+      sc('El mar', 'Olas suaves que rompen detrás.', [0.0, 0.0, 1.0, 0.3], 'calma', ['Eb', 'Ab'], 0.4, { fx: [{ kind: 'drops', at: 0, dur: 8 }] }),
+      sc('La sombrilla', 'Una sombrilla cerrada y un velo que vuela.', [0.0, 0.3, 0.45, 0.5], 'alegria', ['Ab', 'Bb', 'Eb'], 0.6, { fx: [{ kind: 'wind', at: 0, dur: 8 }] }),
+      sc('Las dos mujeres', 'Caminan juntas, una mira hacia nosotros.', [0.2, 0.0, 0.65, 0.85], 'amor', ['Ebmaj7', 'Cm7', 'Abmaj7', 'Bb7'], 0.85, { brightness: 0.9 }),
+    ],
+  },
+  'moulin-rouge-la-goulue': {
+    title: 'La noche del cabaret', key: 'Fa mayor', mode: 'major', tempo: 132, movement: 'jazz', instrument: 'pad',
+    reading: 'Un cartel para el Moulin Rouge: La Goulue baila el cancán con la falda al vuelo, el público en sombras la mira, y delante pasa la silueta de Valentín el Deshuesado. Fiesta, ruido, luces de gas: París de noche.',
+    scenes: [
+      sc('Las letras', 'Moulin Rouge, tres veces, en rojo: todas las noches.', [0.0, 0.0, 1.0, 0.25], 'alegria', ['F', 'C7'], 0.6),
+      sc('El público', 'Siluetas negras de sombreros de copa.', [0.0, 0.25, 1.0, 0.15], 'misterio', ['Dm', 'G7'], 0.5),
+      sc('El bailarín', 'Valentín, una sombra violeta, pasa delante.', [0.55, 0.35, 0.45, 0.65], 'incertidumbre', ['Bb', 'C7'], 0.6),
+      sc('El cancán', 'La Goulue levanta la pierna entre enaguas blancas.', [0.15, 0.3, 0.45, 0.55], 'euforia', ['F', 'Dm7', 'Gm7', 'C7'], 1, { brightness: 0.85, fx: [{ kind: 'impact', at: 0.05 }] }),
+    ],
+  },
+  'el-temerario': {
+    title: 'El último viaje de un barco', key: 'Re bemol mayor', mode: 'major', tempo: 54, movement: 'romanticismo', instrument: 'pad',
+    reading: 'Un remolcador de vapor, negro y humeante, lleva al viejo buque de guerra Temerario, pálido como un fantasma, hacia el desguace. A la derecha el sol se pone en llamas: termina una época.',
+    scenes: [
+      sc('La luna', 'Arriba a la izquierda, una luna pálida.', [0.0, 0.0, 0.3, 0.25], 'misterio', ['Bbm', 'Gb'], 0.35),
+      sc('El remolcador', 'El vapor negro escupe humo y fuego.', [0.25, 0.45, 0.25, 0.3], 'ira', ['Bbm', 'Fm', 'Gb'], 0.55, { fx: [{ kind: 'tick', at: 0, dur: 8, bpm: 54 }] }),
+      sc('El Temerario', 'El viejo velero, blanco como un fantasma.', [0.15, 0.15, 0.25, 0.5], 'nostalgia', ['Db', 'Bbm', 'Gb', 'Ab'], 0.7),
+      sc('El ocaso', 'El sol se hunde en rojo y oro sobre el río.', [0.55, 0.3, 0.45, 0.45], 'tristeza', ['Gb', 'Db', 'Ebm', 'Ab'], 0.9, { brightness: 0.8, fx: [{ kind: 'drone', at: 0, dur: 14 }] }),
+    ],
+  },
 };
