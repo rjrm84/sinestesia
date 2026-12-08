@@ -1,7 +1,8 @@
 // Modo «Meditar»: frecuencias, cuencos y respiración guiada. El cuadro respira con el sonido:
 // la figura de Chladni de la frecuencia (la que dibuja la arena sobre una placa que vibra a esa nota)
 // gira despacio y se expande al inhalar.
-import { PRESETS, SOLFEGGIO_HZ, BANDS, MeditationEngine, breathAt, droneOf, solfeggioPreset } from '../audio/meditation.js';
+import { PRESETS, SOLFEGGIO_HZ, BANDS, MeditationEngine, breathAt, droneOf, solfeggioPreset, guideCues } from '../audio/meditation.js';
+import { narrator } from './narrator.js';
 import { chladniMode } from '../paint/figures.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,7 +24,7 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   panel.innerHTML = `
     <div class="controls medit-controls">
-      <p class="hint">Elige una frecuencia, ponte cómodo y respira con el círculo. Con auriculares se suma un pulso binaural.</p>
+      <p class="hint">Elegí una frecuencia, ponete cómodo y respirá con el círculo; la voz te guía. Con auriculares se suma un pulso binaural.</p>
       <div class="chips medit-presets" role="radiogroup" aria-label="Frecuencia">
         ${PRESETS.map((p, i) => `<button type="button" class="chip" role="radio" aria-checked="${i === 0}" data-id="${p.id}">${p.emoji} ${esc(p.label)}</button>`).join('')}
       </div>
@@ -31,6 +32,7 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
         <select id="medit-sol"><option value="">— elegir —</option>${SOLFEGGIO_HZ.map((h) => `<option value="${h}">${esc(solfeggioPreset(h).label)}</option>`).join('')}</select>
       </label>
       <div class="medit-info" id="medit-info" aria-live="polite"></div>
+      <label class="check" id="medit-guide-field"><input id="medit-guide" type="checkbox" checked /> Meditación guiada: una voz suave te acompaña (postura, respiración, cuerpo)</label>
       <label class="check"><input id="medit-binaural" type="checkbox" /> Tengo auriculares: sumar pulso binaural</label>
       <label class="check"><input id="medit-bowls" type="checkbox" checked /> Cuencos tibetanos</label>
       <label class="check"><input id="medit-ocean" type="checkbox" /> Mar de fondo</label>
@@ -51,7 +53,10 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
   const $ = (id) => document.getElementById(id);
   const canvas = $('medit-canvas');
   const g = canvas.getContext('2d');
-  const S = { preset: PRESETS[0], engine: null, raf: 0, end: 0, rec: null, pts: null, lastPhase: '' };
+  const S = { preset: PRESETS[0], engine: null, raf: 0, end: 0, rec: null, pts: null, lastPhase: '', cues: [], ci: 0 };
+  const guideOn = () => narrator.supported() && $('medit-guide').checked;
+  if (!narrator.supported()) $('medit-guide-field').hidden = true;
+  $('medit-guide').addEventListener('change', (e) => { if (!e.target.checked) narrator.stop(); });
 
   function choose(p) {
     S.preset = p;
@@ -111,6 +116,11 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
     const t = S.engine.elapsed();
     const b = breathAt(t, S.engine.breathShape);
     draw(t, b.k, b.phase, b.left);
+    // la voz guía: cada frase cae en su inhalación o exhalación
+    while (S.cues[S.ci] && t >= S.cues[S.ci].at) {
+      if (guideOn()) narrator.say(S.cues[S.ci].text, { rate: 0.82, pitch: 1, volume: 0.85, female: true });
+      S.ci++;
+    }
     if (b.phase !== S.lastPhase) { S.lastPhase = b.phase; $('medit-desc').textContent = b.phase === 'inhala' ? 'Inhala' : b.phase === 'exhala' ? 'Exhala' : 'Retén'; }
     if (performance.now() >= S.end) { stop(); status('Sesión terminada. Quédate un momento en silencio antes de volver. 🙏', 'ok'); return; }
     S.raf = requestAnimationFrame(loop);
@@ -128,6 +138,9 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
     S.engine ||= new MeditationEngine(ctx);
     S.engine.start({ preset: S.preset, binaural: $('medit-binaural').checked, bowls: $('medit-bowls').checked, ocean: $('medit-ocean').checked });
     S.end = performance.now() + Number($('medit-min').value) * 60000;
+    S.cues = guideCues(Number($('medit-min').value) * 60, S.engine.breathShape, S.preset);
+    S.ci = 0;
+    narrator.stop();
     cancelAnimationFrame(S.raf);
     S.raf = requestAnimationFrame(loop);
     setButtons(true);
@@ -135,6 +148,8 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
   }
 
   async function stop() {
+    narrator.stop();
+    S.cues = [];
     cancelAnimationFrame(S.raf);
     S.raf = 0;
     S.end = 0;

@@ -266,3 +266,80 @@ export class MeditationEngine {
     this.t0 = 0;
   }
 }
+
+// ---------------------------------------------------------------- meditación guiada
+// Guion con voz baja: llegada (postura), respiración acompañada, escaneo corporal,
+// el sonido elegido y un cierre suave. Las frases caen en el inicio de cada inhalación o
+// exhalación del círculo, así la voz y la respiración van juntas. Ideas cruzadas con Gemini.
+const ARRIVE = [
+  'Te doy la bienvenida. Buscá una posición cómoda para sentarte o recostarte.',
+  'Cerrá los ojos, o dejá la mirada suave, hacia abajo.',
+  'Vamos a respirar juntos, lento, siguiendo el círculo.',
+];
+const SCAN = [
+  'Llevá la atención a la coronilla.',
+  'Aflojá la frente y el entrecejo.',
+  'Soltá la mandíbula. La lengua descansa.',
+  'Dejá caer los hombros.',
+  'Sentí los brazos pesados, hasta la punta de los dedos.',
+  'El pecho sube y baja solo.',
+  'Ablandá el abdomen.',
+  'Relajá la espalda, vértebra por vértebra.',
+  'Soltá las caderas.',
+  'Las piernas pesan. Se hunden.',
+  'Sentí las plantas de los pies.',
+  'Todo el cuerpo respira junto.',
+];
+const DRIFT = [
+  'Con cada exhalación, soltá un poco más.',
+  'Si aparece un pensamiento, dejalo pasar como una nube. Y volvé a la respiración.',
+  'No hay nada que hacer. Sólo respirar.',
+];
+const CLOSE = [
+  'Quedate unos momentos sintiendo todo el cuerpo en calma.',
+  'Empezá a mover suavemente los dedos de las manos y de los pies.',
+  'Cuando quieras, abrí los ojos. Gracias por regalarte este momento.',
+];
+const SOUND = {
+  sueno: 'Dejate llevar por el sonido. Si llega el sueño, dejalo venir.',
+  akasha: 'Imaginá un espacio inmenso y silencioso. Escuchá el sonido que lo llena.',
+  tierra: 'Sentí el peso de tu cuerpo sobre la tierra. El sonido late lento, como ella.',
+};
+
+/**
+ * Frases de la meditación guiada, con su momento (segundos desde el inicio).
+ * @param {number} total duración de la sesión en segundos
+ * @param {{inhale:number, hold:number, exhale:number, period:number}} [B] forma de la respiración
+ * @param {{id?:string, label?:string}} [preset]
+ * @returns {{at:number, text:string}[]}
+ */
+export function guideCues(total, B = BREATH, preset = {}) {
+  const P = B.period;
+  const inAt = (k) => k * P;
+  const exAt = (k) => k * P + B.inhale + B.hold;
+  const cues = ARRIVE.map((text, i) => ({ at: 1 + i * 6.5, text }));
+  const c0 = Math.ceil(19 / P);
+  const cEnd = Math.max(c0 + 3, Math.floor((total - 40) / P));
+  const n = cEnd - c0;
+  const nA = Math.max(4, Math.round(n * 0.35));
+  const nB = Math.max(3, Math.round(n * 0.45));
+  // A) respiración acompañada: primero frases completas, después sólo un susurro de vez en cuando
+  for (let j = 0; j < nA; j++) {
+    const k = c0 + j;
+    if (j < 2) { cues.push({ at: inAt(k), text: 'Inhalá… despacio, por la nariz.' }, { at: exAt(k), text: 'Exhalá… largo, por la boca.' }); }
+    else if (j < 4) { cues.push({ at: inAt(k), text: 'Inhalá…' }, { at: exAt(k), text: 'Exhalá…' }); }
+    else if (j % 3 === 1) cues.push({ at: exAt(k), text: DRIFT[Math.floor(j / 3) % DRIFT.length] });
+    else if (j % 3 === 0) cues.push({ at: inAt(k), text: 'Inhalá…' });
+  }
+  // B) escaneo corporal: una parte del cuerpo por exhalación, repartidas en el tramo
+  const kB = c0 + nA;
+  const lines = SCAN.length <= nB ? SCAN : SCAN.filter((_, i) => i % Math.ceil(SCAN.length / nB) === 0 || i === SCAN.length - 1);
+  lines.forEach((text, i) => cues.push({ at: exAt(kB + Math.floor((i * nB) / lines.length)), text }));
+  // C) el sonido y el silencio (con un recordatorio cada tanto en las sesiones largas)
+  const kC = kB + nB;
+  cues.push({ at: exAt(kC), text: SOUND[preset.id] || `Escuchá el sonido${preset.label ? ` de ${preset.label}` : ''}. Dejá que vibre en el pecho.` });
+  for (let k = kC + 8; k < cEnd - 2; k += 8) cues.push({ at: exAt(k), text: DRIFT[k % DRIFT.length] });
+  // cierre
+  CLOSE.forEach((text, i) => cues.push({ at: Math.max(exAt(kC) + 6, total - 34 + i * 12), text }));
+  return cues.filter((c) => c.at < total - 1).sort((a, b) => a.at - b.at);
+}

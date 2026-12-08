@@ -7,7 +7,7 @@ import { INSTRUMENTS, PERCUSSION } from '../src/audio/orchestra.js';
 
 vi.stubGlobal('location', { origin: 'https://ejemplo.test', pathname: '/sinestesia/', search: '' });
 const EMOS = Object.keys(EMOTIONS);
-const hash = (o) => { let x = 0; const s = JSON.stringify(o); for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; };
+const hash0 = (o) => { let x = 0; const s = JSON.stringify(o); for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; };
 const piece = (id, movement, seconds = 30) => composeFitted(id, { seconds, movement, seed: 1 });
 const notes = (score, inst) => score.events.filter((e) => e.k === 'n' && (!inst || e.inst === inst));
 const hits = (score, kind) => score.events.filter((e) => e.k === 'h' && e.kind === kind);
@@ -57,6 +57,8 @@ describe('línea de tiempo de épocas 1300 → 2026', () => {
 describe('sin época elegida, la música es la de siempre', () => {
   it('Automático produce exactamente la misma partitura que antes', () => {
     // huellas de la partitura afinada (melodía en el compás y siguiendo al acorde; determinista: semilla 1)
+    // (la marca «mel» de la melodía es sólo para la interpretación: no cambia ninguna nota)
+    const hash = (evs) => hash0(evs.map(({ mel, ...e }) => e));
     expect(hash(piece('alegria').score.events)).toBe(261120395);
     expect(hash(piece('tristeza').score.events)).toBe(2963466315);
     expect(hash(piece('ira').score.events)).toBe(199792034);

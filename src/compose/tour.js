@@ -5,6 +5,7 @@
 import { drawCaption } from '../paint/painter.js';
 import { compose, emotionFromText, EMOTIONS, chordName } from './emotion.js';
 import { renderScore } from '../audio/render.js';
+import { perform, STYLES } from './perform.js';
 import { movementFromText, movementForGenre, feelFor, MOVEMENTS } from './movements.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -39,7 +40,10 @@ export function scoreForPainting(comp) {
   // Emoción dominante: la de la escena más intensa
   const main = scenes.reduce((a, b) => ((b.intensity ?? 0.5) > (a.intensity ?? 0.5) ? b : a), scenes[0]).emotionId;
   // La época elegida manda (curada, de Claude o del selector); si no hay, el movimiento musical del género leído
-  const movement = (comp.movement && movementFromText(comp.movement)) || movementForGenre(comp.genre, comp.era) || undefined;
+  let movement = (comp.movement && movementFromText(comp.movement)) || movementForGenre(comp.genre, comp.era) || undefined;
+  // Estilo de interpretación elegido (piano, guitarra, coro, orquesta, épico): toca sobre armonía orquestal, no de banda
+  const style = STYLES[comp.style] ? comp.style : 'auto';
+  if (style !== 'auto' && MOVEMENTS[movement]?.band) movement = 'romanticismo';
   const M = MOVEMENTS[movement];
   const meter = M?.meter || 4;
   // Géneros de banda (k-pop, hip hop, rock, jazz, electrónica…): su pulso y su modo, no los de la lectura
@@ -84,11 +88,11 @@ export function scoreForPainting(comp) {
   if (totalBeats > maxBeats) { const k = maxBeats / totalBeats; sections.forEach((s) => { s.beats = Math.max(2, Math.floor(s.beats * k)); }); }
   // La tonalidad (de Claude o del análisis) manda sobre el modo de la emoción
   const mode = bandGenre ? M.mode[minor ? 'minor' : 'major'] : minor ? (movement === 'gotico' ? 'frigio' : 'eolico') : 'jonico';
-  const score = compose({
+  const score = perform(compose({
     emotion: main, sections, tempo, tonic, movement, mode, seed: (h % 9973) + tempo,
     // con personas en el cuadro, la melodía canta (voces) y se mueve más por grados
     ...(singable ? { lead: M?.vocal, singable } : null),
-  });
+  }), style, { meter, band: bandGenre, seed: h % 9973 });
   // Tiempos de cada escena (para la cámara)
   const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
   score.timeline.forEach((sec, k) => {

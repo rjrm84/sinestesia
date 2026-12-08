@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión (salvo las llamadas a la IA).
-const CACHE = 'sinestesia-v9'; // súbelo en cada versión publicada
+const CACHE = 'sinestesia-v10'; // súbelo en cada versión publicada
 // Instrumentos grabados: caché aparte que sobrevive a las versiones de la app (las rutas llevan la
 // versión del paquete, samples/v1/..., así que un paquete nuevo usa URLs nuevas). También guarda las
 // muestras de respaldo FluidR3 (gleitz.github.io) para que suenen sin conexión. Con límite LRU:

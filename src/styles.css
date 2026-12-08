@@ -1138,7 +1138,14 @@ button.link { background: none; border: none; min-height: 40px; padding: 6px 4px
 .tabs [role=tab] { flex: 1 1 0; min-width: 0; padding: 8px 4px; gap: 6px; font-size: 0.9rem; }
 .tabs [role=tab] .ti { font-size: 1rem; line-height: 1; }
 .tabs [role=tab]::after { left: 22%; right: 22%; }
-@media (max-width: 340px) { .tabs [role=tab] { flex-direction: column; gap: 2px; font-size: 0.75rem; } }
+/* Celular: 6 pestañas, ícono arriba y etiqueta abajo, sin pisarse */
+@media (max-width: 719px) {
+  .tabs [role=tab] { flex-direction: column; gap: 3px; padding: 7px 1px 9px; font-size: 0.72rem; letter-spacing: 0; border-radius: 12px; }
+  .tabs [role=tab] .tl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tabs [role=tab] .ti { font-size: 1.05rem; }
+  .tabs [role=tab]::after { bottom: 3px; }
+}
+.tabs [role=tab] .ti { font-family: 'Segoe UI Symbol', 'Apple Symbols', var(--sans); font-variant-emoji: text; }
 @media (min-width: 720px) { .tabs [role=tab] { flex: 0 1 auto; padding: 10px 18px; } }
 
 /* Reto del día: debajo del pliegue, tarjeta liviana */
