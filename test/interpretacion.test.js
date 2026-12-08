@@ -3,6 +3,7 @@ import { scoreForPainting } from '../src/compose/tour.js';
 import { readFileSync } from 'node:fs';
 import { perform, warpFor, STYLE_IDS, STYLES } from '../src/compose/perform.js';
 import { guideCues, BREATH } from '../src/audio/meditation.js';
+import { pickVoice } from '../src/ui/narrator.js';
 
 const comp = (extra) => ({
   title: 'Prueba', heuristic: true, key: 'Re menor', mode: 'minor', tempo: 70, movement: 'romanticismo',
@@ -85,4 +86,13 @@ describe('meditación guiada', () => {
       for (const c of cues.filter((x) => /^Inhalá/.test(x.text))) expect((c.at % BREATH.period) < 0.01 || (c.at % BREATH.period) > BREATH.period - 0.01).toBe(true);
     });
   }
+});
+
+describe('voz de la meditación', () => {
+  const v = (name, lang = 'es-MX', localService = true) => ({ name, lang, localService });
+  it('elige una voz de mujer natural y nunca una de juguete', () => {
+    const voices = [v('Eddy (Español (México))'), v('Grandma (Español (España))', 'es-ES'), v('Jorge (Mejorada)', 'es-ES'), v('Paulina'), v('Mónica (Mejorada)', 'es-ES')];
+    expect(pickVoice(voices, 'es', { female: true }).name).toBe('Mónica (Mejorada)');
+    expect(pickVoice([v('Eddy'), v('Paulina')]).name).toBe('Paulina');
+  });
 });

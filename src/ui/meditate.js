@@ -118,7 +118,7 @@ export function initMeditate({ getContext, status, addDownload, Recorder, setCan
     draw(t, b.k, b.phase, b.left);
     // la voz guía: cada frase cae en su inhalación o exhalación
     while (S.cues[S.ci] && t >= S.cues[S.ci].at) {
-      if (guideOn()) narrator.say(S.cues[S.ci].text, { rate: 0.8, pitch: 0.85, volume: 0.85 });
+      if (guideOn()) narrator.say(S.cues[S.ci].text, { rate: 0.82, pitch: 1, volume: 0.85, female: true });
       S.ci++;
     }
     if (b.phase !== S.lastPhase) { S.lastPhase = b.phase; $('medit-desc').textContent = b.phase === 'inhala' ? 'Inhala' : b.phase === 'exhala' ? 'Exhala' : 'Retén'; }

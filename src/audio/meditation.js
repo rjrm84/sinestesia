@@ -272,7 +272,7 @@ export class MeditationEngine {
 // el sonido elegido y un cierre suave. Las frases caen en el inicio de cada inhalación o
 // exhalación del círculo, así la voz y la respiración van juntas. Ideas cruzadas con Gemini.
 const ARRIVE = [
-  'Bienvenido. Buscá una posición cómoda, sentado o recostado.',
+  'Te doy la bienvenida. Buscá una posición cómoda para sentarte o recostarte.',
   'Cerrá los ojos, o dejá la mirada suave, hacia abajo.',
   'Vamos a respirar juntos, lento, siguiendo el círculo.',
 ];
