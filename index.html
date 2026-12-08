@@ -61,12 +61,12 @@
   </header>
 
   <nav aria-label="Modos"><div class="tabs" role="tablist" aria-label="Modos">
-    <button role="tab" id="tab-emotion" aria-controls="panel-emotion" aria-selected="true" aria-label="Emoción: más opciones"><span class="ti" aria-hidden="true">✦</span><span class="tl">Emoción</span></button>
-    <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" tabindex="-1" aria-label="Música a pintura"><span class="ti" aria-hidden="true">♪</span><span class="tl">Música</span></button>
-    <button role="tab" id="tab-paint" aria-controls="panel-paint" aria-selected="false" tabindex="-1" aria-label="Pintura a música"><span class="ti" aria-hidden="true">▣</span><span class="tl">Cuadro</span></button>
-    <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="false" tabindex="-1" aria-label="En vivo con micrófono"><span class="ti" aria-hidden="true">◉</span><span class="tl">En vivo</span></button>
-    <button role="tab" id="tab-medit" aria-controls="panel-medit" aria-selected="false" tabindex="-1" aria-label="Meditar con frecuencias"><span class="ti" aria-hidden="true">☯</span><span class="tl">Meditar</span></button>
-    <button role="tab" id="tab-clima" aria-controls="panel-clima" aria-selected="false" tabindex="-1" aria-label="El clima de tu ciudad, mes a mes"><span class="ti" aria-hidden="true">☂</span><span class="tl">Clima</span></button>
+    <button role="tab" id="tab-emotion" aria-controls="panel-emotion" aria-selected="true" aria-label="Emoción: más opciones"><span class="ti" aria-hidden="true">✦&#xFE0E;</span><span class="tl">Emoción</span></button>
+    <button role="tab" id="tab-music" aria-controls="panel-music" aria-selected="false" tabindex="-1" aria-label="Música a pintura"><span class="ti" aria-hidden="true">♪&#xFE0E;</span><span class="tl">Música</span></button>
+    <button role="tab" id="tab-paint" aria-controls="panel-paint" aria-selected="false" tabindex="-1" aria-label="Pintura a música"><span class="ti" aria-hidden="true">▣&#xFE0E;</span><span class="tl">Cuadro</span></button>
+    <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="false" tabindex="-1" aria-label="En vivo con micrófono"><span class="ti" aria-hidden="true">◉&#xFE0E;</span><span class="tl">En vivo</span></button>
+    <button role="tab" id="tab-medit" aria-controls="panel-medit" aria-selected="false" tabindex="-1" aria-label="Meditar con frecuencias"><span class="ti" aria-hidden="true">☯&#xFE0E;</span><span class="tl">Meditar</span></button>
+    <button role="tab" id="tab-clima" aria-controls="panel-clima" aria-selected="false" tabindex="-1" aria-label="El clima de tu ciudad, mes a mes"><span class="ti" aria-hidden="true">☂&#xFE0E;</span><span class="tl">Clima</span></button>
   </div></nav>
 
   <main id="main">
@@ -169,6 +169,16 @@
         <div id="paint-reading" class="reading" hidden></div>
         <label class="field" id="paint-movement-field" hidden><span>Época de la música (detectada; podés cambiarla)</span>
           <select id="paint-movement"></select>
+        </label>
+        <label class="field" id="paint-style-field"><span>Cómo la toca (estilo)</span>
+          <select id="paint-style">
+            <option value="auto">Automático (según la época)</option>
+            <option value="piano">Piano solo</option>
+            <option value="guitarra">Guitarra</option>
+            <option value="orquesta">Orquesta</option>
+            <option value="coro">Coro que canta</option>
+            <option value="epico">Épico de película</option>
+          </select>
         </label>
         <ol id="paint-scenes" class="scenes" hidden></ol>
         <div class="row actions">

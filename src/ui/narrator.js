@@ -12,14 +12,14 @@ export function pickVoice(voices, lang = 'es') {
 
 export const narrator = {
   supported: () => !!synth() && typeof SpeechSynthesisUtterance !== 'undefined',
-  say(text, { rate = 0.95, pitch = 0.95 } = {}) {
+  say(text, { rate = 0.95, pitch = 0.95, volume = 1 } = {}) {
     const s = synth();
     if (!s || !text) return;
     s.cancel(); // la escena nueva reemplaza a la anterior
     const u = new SpeechSynthesisUtterance(String(text).slice(0, 400));
     const v = pickVoice(s.getVoices());
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-ES';
-    u.rate = rate; u.pitch = pitch; u.volume = 1;
+    u.rate = rate; u.pitch = pitch; u.volume = volume;
     s.speak(u);
   },
   stop() { synth()?.cancel(); },

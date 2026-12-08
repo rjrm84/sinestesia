@@ -9,7 +9,6 @@ import { loadImage, loadImageUrl, imageToBase64, analyzePainting } from './compo
 import { MUSIC, renderPiece } from './library/music.js';
 import { PAINTINGS } from './library/paintings.js';
 import { paintFigures } from './paint/figures.js';
-import { Tour } from './compose/tour.js';
 import { EMOTIONS, EMOTION_IDS, describeEmotion, composeFitted, emotionDirection, emotionOfSummary } from './compose/emotion.js';
 import { MOVEMENTS, MOVEMENT_IDS, ERAS, resolveEra, movementFromText, movementOfSummary, movementForGenre, GENRES as MOVEMENT_GENRES } from './compose/movements.js';
 import { GENRES as SIGNAL_GENRES, genreDirection } from './audio/genre.js';
@@ -213,6 +212,9 @@ const accentOf = (id) => ART[id]?.acento || EMOTIONS[id].color;
 const movementOptions = (sel, auto) => { sel.innerHTML = (auto ? `<option value="">${esc(auto)}</option>` : '') + MOVEMENT_IDS.map((m) => `<option value="${m}">${MOVEMENTS[m].emoji} ${esc(MOVEMENTS[m].label)} · ${esc(MOVEMENTS[m].era)}</option>`).join(''); };
 movementOptions($('emo-movement'), 'Automático (según la emoción)');
 movementOptions($('paint-movement'));
+// Estilo de interpretación del cuadro (piano solo, guitarra, coro, orquesta, épico); se recuerda.
+// Las opciones están en index.html (el intérprete, compose/perform.js, se carga con el recorrido)
+try { const sv = localStorage.getItem('sinestesia.style'); if ([...$('paint-style').options].some((o) => o.value === sv)) $('paint-style').value = sv; } catch { /* sin almacenamiento */ }
 $('emo-movement').addEventListener('change', () => { syncEraChips(); renderEmotionNotes(); });
 
 // Línea de tiempo de épocas: chips que manejan el mismo <select> (enlaces y retos siguen igual)
@@ -969,6 +971,7 @@ $('paint-analyze').addEventListener('click', async () => {
     if (curated) { delete comp.genre; delete comp.era; }
     // época: la de la galería manda; si no, la de Claude; si no, la lectura sin IA (movimiento del género)
     comp.movement = movementFromText(paint.movement || '') || movementFromText(comp.movement || '') || 'romanticismo';
+    comp.style = $('paint-style').value;
     paint.comp = comp;
     renderPaintReading(source, fromAI);
     setBusy(P_BUTTONS, false);
@@ -1021,7 +1024,7 @@ else {
 async function startPaint(record) {
   if (!paint.img || !paint.comp || paint.tour?.raf || paint.busy) return;
   const c = ctx();
-  paint.tour ||= new Tour(pCanvas, c);
+  if (!paint.tour) { const { Tour } = await import('./compose/tour.js'); paint.tour ||= new Tour(pCanvas, c); }
   setBusy([...P_BUTTONS, 'paint-analyze', 'paint-format'], true);
   clearDownloads('paint-downloads');
   setCanvasFormat(pCanvas, $('paint-format').value);
@@ -1090,6 +1093,11 @@ function stopPaint() {
   paint.tour.stop();
   finishPaint(false);
 }
+$('paint-style').addEventListener('change', () => {
+  const v = $('paint-style').value;
+  try { localStorage.setItem('sinestesia.style', v); } catch { /* sin almacenamiento */ }
+  if (paint.comp) { paint.comp = { ...paint.comp, style: v }; status(`Estilo: ${$('paint-style').selectedOptions[0].text}. Tocá «Recorrer y tocar».`); }
+});
 $('paint-movement').addEventListener('change', () => { if (paint.comp) { paint.comp = { ...paint.comp, movement: $('paint-movement').value }; status(`Época: ${MOVEMENTS[paint.comp.movement].label}. Tocá «Recorrer y tocar».`); } });
 $('paint-play').addEventListener('click', () => startPaint(false));
 $('paint-record').addEventListener('click', () => startPaint(true));
@@ -1114,7 +1122,7 @@ function loadPanel(id) {
 // Con la app ya abierta y en reposo se bajan estas partes, para que queden en caché y funcionen sin conexión
 const idle = window.requestIdleCallback || ((f) => setTimeout(f, 4000));
 window.addEventListener('load', () => idle(() => {
-  Promise.allSettled([import('./ui/meditate.js'), import('./ui/climate.js'), import('./library/readings.js')]);
+  Promise.allSettled([import('./compose/tour.js'), import('./ui/meditate.js'), import('./ui/climate.js'), import('./library/readings.js')]);
 }), { once: true });
 const climateOpts = ({
   status,

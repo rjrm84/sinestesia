@@ -659,6 +659,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
       const lead2 = role(e, 'lead2');
       const leadInst = L > 0.7 && lead2 !== 'choir' && (!M || M.lead2High) ? lead2 : role(e, 'lead');
       let tt = t;
+      const melFrom = ev.length; // para marcar las notas de la melodía (la interpretación las canta por encima)
       rhythm.forEach((d0, k) => {
         const d = d0 * beat; // en segundos (antes se sumaban tiempos como si fueran segundos y la melodía se corría del acorde)
         let cand;
@@ -713,6 +714,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
         prevMel = cand;
         tt += d;
       });
+      for (let q = melFrom; q < ev.length; q++) if (ev[q].inst === leadInst || (M?.hocket && ev[q].inst === lead2)) ev[q].mel = 1;
       if (L > 0.62 && (lead2 === 'choir' || lead2 === 'voices')) voicing.forEach((m) => N(lead2, m + 12, t, dur, 0.25 + L * 0.4));
     }
 
