@@ -925,7 +925,8 @@ export class Painter {
     if (key !== this.chordKey && now - this.lastChord > Math.max(0.6, period * 2) && energy > 0.08) {
       this.chordKey = key;
       this.lastChord = now;
-      const col = chromaColor(this.cs, { octave: this.oct, energy: this.es });
+      const col = (this.physics ? this.physics.chromaColor : chromaColor)(this.cs, { octave: this.oct, energy: this.es });
+      this.physics?.chord(this, this._topPcs(2), now);
       const x = rand(0, this.W), y = rand(0, this.P), r = this.W * rand(0.4, 0.8);
       ctx.save(); ctx.globalCompositeOperation = 'soft-light';
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -955,7 +956,7 @@ export class Painter {
       const reg = r < bP ? 0 : r < bP + mP ? 1 : 2;
       const pos = lang.place ? lang.place(this, reg) : regPlace(this, reg);
       const pc = this._pickPc();
-      const note = noteColor(pc, { octave: this.oct + regOct[reg] + rand(-0.3, 0.3), energy: this.es });
+      const note = (this.physics ? this.physics.noteColor : noteColor)(pc, { octave: this.oct + regOct[reg] + rand(-0.3, 0.3), energy: this.es });
       const m = {
         x: pos.x, y: pos.y, poly: pos.poly, field: pos.field, reg, pc, e: this.es,
         w: Math.max(1, (lang.width ?? 7) * coarse * (0.55 + this.es * 0.9) * regW[reg] * rand(0.6, 1.3)),
@@ -986,7 +987,7 @@ export class Painter {
       const pcm = ((Math.round(pitch.midi) % 12) + 12) % 12;
       const m = { x, y, poly, reg: pitch.midi > 72 ? 2 : pitch.midi < 52 ? 0 : 1, pc: pcm, e: this.es, w: Math.max(2, (lang.width ?? 7) * 0.7), len: (lang.len ?? 18) * this.lenK, a: Math.min(1, (lang.alpha ?? 0.7) * 1.1) };
       if (lang.place === MOVES.minimalismo.place) m.field = this.L.fields.find((fl) => y >= fl.y && y <= fl.y + fl.h);
-      let col = mixc(this.sample(x, y), noteColor(pcm, { octave: pitch.midi / 12 - 1, energy: this.es }), Math.max(0.7, mix));
+      let col = mixc(this.sample(x, y), (this.physics ? this.physics.noteColor : noteColor)(pcm, { octave: pitch.midi / 12 - 1, energy: this.es }), Math.max(0.7, mix));
       if (lang.tone) col = lang.tone(this, col, x, y, m);
       m.col = col;
       (MARK[lang.mark] || MARK.flow)(this, m);
@@ -995,7 +996,8 @@ export class Painter {
     // --- gesto en el pulso
     if (beat && !silent) {
       const pcs = this._topPcs(3);
-      let bcol = chromaColor(this.cs, { octave: this.oct, energy: Math.max(0.5, this.es) });
+      let bcol = (this.physics ? this.physics.chromaColor : chromaColor)(this.cs, { octave: this.oct, energy: Math.max(0.5, this.es) });
+      this.physics?.beat(this, this._topPcs(4), this.es, this.treble);
       if (gMix) bcol = mixc(bcol, this._pal(this.beats), 0.4);
       const s = { e: this.es, pcs, col: bcol };
       if (lang.beat) lang.beat(this, s);
@@ -1016,7 +1018,16 @@ export class Painter {
     if (current !== this.caption) { this.caption = current; this.captionAlpha = 0; }
     this.captionAlpha = Math.min(1, this.captionAlpha + 0.02 * k60);
     if (typeof opts?.figures === 'function') opts.figures(ctx, dt);
+    this.physics?.frame(this, dt, pitch);
     this.render();
+  }
+
+  /** Física de ondas y óptica: colores por longitud de onda, interferencia, Lissajous, prisma, pompas. */
+  // (se carga aparte, sólo si se prende: no pesa en la carga inicial)
+  setPhysics(on) {
+    this.physicsOn = !!on;
+    if (!on) { this.physics = null; return Promise.resolve(); }
+    return import('./physics-layer.js').then((m) => { if (this.physicsOn) this.physics = new m.PhysicsLayer(this.W, this.P); });
   }
 
   render(showCaption = true) {
@@ -1029,6 +1040,7 @@ export class Painter {
         v.fillRect(this.bcol, this.P + this.by0 - 2, 1, this.by1 - this.by0 + 4);
       }
     }
+    if (this.physics && !this.signed) this.physics.overlay(v, this.W, this.P);
     if (showCaption && this.caption) drawCaption(v, this.W, this.H, this.caption, this.captionAlpha, this.H - this.P);
   }
 

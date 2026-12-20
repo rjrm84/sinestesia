@@ -348,3 +348,35 @@ export function lightProfile(img, bbox, steps = 16) {
   }
   return out;
 }
+
+/**
+ * La luz del cuadro, para que suene con la física inversa:
+ *  - grid: luminancia en filas × columnas (la imagen leída como espectrograma: arriba agudo, columnas = tiempo),
+ *  - scenes: color medio de cada escena → longitud de onda dominante (CIE) → pureza.
+ */
+export function readLight(img, scenes = [], { cols = 32, rows = 12 } = {}) {
+  const c = document.createElement('canvas');
+  c.width = cols; c.height = rows;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, cols, rows);
+  const d = g.getImageData(0, 0, cols, rows).data;
+  const grid = [];
+  for (let y = 0; y < rows; y++) {
+    const row = [];
+    for (let x = 0; x < cols; x++) { const i = (y * cols + x) * 4; row.push(+((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255).toFixed(3)); }
+    grid.push(row);
+  }
+  const s = document.createElement('canvas');
+  s.width = s.height = 8;
+  const sg = s.getContext('2d', { willReadFrequently: true });
+  const colors = scenes.map((sc) => {
+    const b = sc.bbox || { x: 0, y: 0, w: 1, h: 1 };
+    sg.clearRect(0, 0, 8, 8);
+    sg.drawImage(img, b.x * img.naturalWidth, b.y * img.naturalHeight, Math.max(1, b.w * img.naturalWidth), Math.max(1, b.h * img.naturalHeight), 0, 0, 8, 8);
+    const px = sg.getImageData(0, 0, 8, 8).data;
+    let r = 0, gg = 0, bb = 0;
+    for (let i = 0; i < px.length; i += 4) { r += px[i]; gg += px[i + 1]; bb += px[i + 2]; }
+    return [r / 64, gg / 64, bb / 64].map(Math.round);
+  });
+  return { grid, colors };
+}

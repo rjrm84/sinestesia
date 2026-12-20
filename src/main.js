@@ -686,6 +686,7 @@ $('music-analyze').addEventListener('click', async () => {
     renderMusicReading(source, fromAI);
     setCanvasFormat(mCanvas, $('music-format').value);
     music.painter = new Painter(mCanvas, music.direction);
+    music.painter.setPhysics($('music-physics').checked);
     setBusy(M_BUTTONS, false);
     if (!aiFailed) status(`Listo: «${direction.title}». Tocá «Pintar» para empezar.`);
   } catch (err) {
@@ -775,6 +776,13 @@ $('music-format').addEventListener('change', () => {
   if (!music.direction || music.raf || music.busy) return;
   setCanvasFormat(mCanvas, $('music-format').value);
   music.painter = new Painter(mCanvas, music.direction);
+  music.painter.setPhysics($('music-physics').checked);
+});
+// Física de la luz (se recuerda y se puede prender o apagar mientras pinta)
+try { $('music-physics').checked = localStorage.getItem('sinestesia.physics') === '1'; } catch { /* sin almacenamiento */ }
+$('music-physics').addEventListener('change', (e) => {
+  try { localStorage.setItem('sinestesia.physics', e.target.checked ? '1' : '0'); } catch { /* sin almacenamiento */ }
+  music.painter?.setPhysics(e.target.checked);
 });
 
 function connectMusic() {
@@ -1033,7 +1041,7 @@ async function startPaint(record) {
   try {
     if (paint.prepared !== paint.comp) {
       status('La orquesta está ensayando la música del cuadro…', 'busy');
-      const plan = await paint.tour.prepare(paint.comp, (d, n) => status(`Afinando la orquesta (${MOVEMENTS[paint.comp.movement]?.label || ''}): ${d}/${n} notas grabadas…`, 'busy'));
+      const plan = await paint.tour.prepare(paint.comp, (d, n) => status(`Afinando la orquesta (${MOVEMENTS[paint.comp.movement]?.label || ''}): ${d}/${n} notas grabadas…`, 'busy'), paint.img);
       paint.prepared = paint.comp;
       // El recorrido toca al tempo del género/época, no al del análisis: la lectura muestra el que suena
       const bpmChip = $('paint-reading').querySelector('.bpm');

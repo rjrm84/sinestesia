@@ -6,6 +6,8 @@ import { drawCaption } from '../paint/painter.js';
 import { compose, emotionFromText, EMOTIONS, chordName } from './emotion.js';
 import { renderScore } from '../audio/render.js';
 import { perform, STYLES } from './perform.js';
+import { readLight } from './image.js';
+import { dominantNm, nmToMidi } from '../paint/optics.js';
 import { movementFromText, movementForGenre, feelFor, MOVEMENTS } from './movements.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -33,7 +35,7 @@ function fitRect(img, bbox, aspect) {
 }
 
 /** Partitura completa del cuadro a partir de la composición (de Claude o heurística). */
-export function scoreForPainting(comp) {
+export function scoreForPainting(comp, light = null) {
   const { tonic, minor } = parseKey(comp.key, comp.mode);
   const fallback = minor ? 'tristeza' : 'calma';
   const scenes = comp.scenes.map((s) => ({ ...s, emotionId: emotionFromText(s.emotion || '') || emotionFromText(s.mood || '') || fallback }));
@@ -93,6 +95,8 @@ export function scoreForPainting(comp) {
     // con personas en el cuadro, la melodía canta (voces) y se mueve más por grados
     ...(singable ? { lead: M?.vocal, singable } : null),
   }), style, { meter, band: bandGenre, seed: h % 9973 });
+  // La luz del cuadro (estilo «luz»): física inversa, color → λ dominante → nota, e imagen → espectrograma
+  if (style === 'luz' && light) addLight(score, light, { tonic, minor, scenesN: scenes.length, owner });
   // Tiempos de cada escena (para la cámara)
   const sceneTimes = scenes.map(() => ({ t0: Infinity, t1: 0 }));
   score.timeline.forEach((sec, k) => {
@@ -113,6 +117,34 @@ export function scoreForPainting(comp) {
   return { score, scenes, sceneTimes, introEnd: score.timeline[2]?.t ?? 2, main, movement };
 }
 
+/** Suma a la partitura las notas de la luz de cada escena y la capa espectral de la imagen. */
+export function addLight(score, light, { tonic, minor, scenesN, owner }) {
+  const scale = (minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map((i) => (i + tonic) % 12);
+  const snap = (m) => { let best = m, bd = 99; for (let d = -2; d <= 2; d++) if (scale.includes((((Math.round(m) + d) % 12) + 12) % 12) && Math.abs(d) < bd) { bd = Math.abs(d); best = Math.round(m) + d; } return best; };
+  const notes = [];
+  for (let si = 0; si < scenesN; si++) {
+    const rgb = light.colors?.[si];
+    if (!rgb) continue;
+    const { nm, purity } = dominantNm(rgb);
+    const raw = nmToMidi(nm); // la octava visible cae en Fa4–Fa5: rojo grave, violeta agudo
+    const midi = snap(raw);
+    // momento en que entra la escena
+    const k = owner.indexOf(si);
+    const sec = score.timeline[k];
+    if (!sec) continue;
+    notes.push({ si, nm, midi });
+    // la nota de la luz: una campana clara (más pura la luz, más fuerte) y su sombra grave en las cuerdas
+    score.events.push({ k: 'n', inst: 'celesta', midi: midi + 12, t: sec.t + 0.02, dur: 2.5, vel: 0.35 + purity * 0.45 });
+    score.events.push({ k: 'n', inst: 'strings', midi: midi - 12, t: sec.t, dur: Math.min(8, sec.dur * 1.5), vel: 0.18 + purity * 0.2 });
+  }
+  const t0 = score.timeline[2]?.t ?? 1;
+  const end = score.timeline.at(-1) ? score.timeline.at(-1).t + score.timeline.at(-1).dur : score.duration;
+  if (light.grid?.length) score.events.push({ k: 'fx', kind: 'luz', t: t0, dur: Math.max(4, end - t0), grid: light.grid, scale, base: 48 + tonic });
+  score.events.sort((a, b) => a.t - b.t);
+  score.light = notes;
+  return score;
+}
+
 export class Tour {
   constructor(canvas, ctx) {
     this.canvas = canvas;
@@ -131,8 +163,10 @@ export class Tour {
   }
 
   /** Compone y renderiza la música del cuadro (puede tardar unos segundos). */
-  async prepare(comp, onProgress) {
-    const plan = scoreForPainting(comp);
+  async prepare(comp, onProgress, img) {
+    let light = null;
+    if (comp.style === 'luz' && img) { try { light = readLight(img, comp.scenes); } catch { /* imagen sin CORS: sin capa de luz */ } }
+    const plan = scoreForPainting(comp, light);
     plan.buffer = await renderScore(plan.score, { onProgress });
     this.plan = plan;
     return plan;
