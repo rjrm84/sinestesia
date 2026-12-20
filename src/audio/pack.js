@@ -59,6 +59,8 @@ const STRINGY = new Set(['vln-sus', 'vla-sus', 'vc-sus', 'cb-sus', 'vln-trem', '
 // Instrumentos melódicos que ligan notas seguidas (legato)
 const LEGATO = new Set(['violin', 'viola', 'cello', 'flute', 'oboe', 'clarinet', 'bassoon', 'horn', 'trumpet', 'trombone', 'piccolo']);
 
+// Vibrato (cents de profundidad) de los solistas cuando la muestra entra en bucle
+const VIBRATO = new Map([['solo-vln', 11], ['flute', 7], ['oboe', 8], ['clarinet', 3], ['piccolo', 6], ['bassoon', 5], ['horn-sus', 4], ['vc-sus', 6], ['vla-sus', 6], ['vln-sus', 5]]);
 // Balance orquestal (dB) sobre la sonoridad medida de cada instrumento grabado
 const MIX = {
   'vln-sus': -2, 'vln-spic': -2, 'vln-pizz': 0, 'vln-trem': -2, 'vla-sus': -3, 'vc-sus': 0, 'vc-spic': -1,
@@ -449,11 +451,23 @@ function playOne(orch, o) {
   const panner = orch._pan(orch._packDest(FAMILY(id)), o.pan);
   if (lp) { src.connect(lp); lp.connect(amp); } else src.connect(amp);
   amp.connect(panner);
+  // vibrato con retardo en notas largas de solista: el loop de la muestra es quieto y delata la máquina
+  let vib = null, vibG = null;
+  if (kind === 'sus' && useLoop && dur >= 0.9 && VIBRATO.has(id) && src.detune && typeof src.detune.setValueAtTime === 'function') {
+    vib = ctx.createOscillator();
+    vib.frequency.value = 5 + Math.random() * 0.8; // fase y velocidad libres en cada nota
+    vibG = ctx.createGain();
+    vibG.gain.setValueAtTime(0, t);
+    vibG.gain.setValueAtTime(0, t + 0.3);
+    vibG.gain.linearRampToValueAtTime(VIBRATO.get(id), t + 0.75);
+    vib.connect(vibG); vibG.connect(src.detune);
+    vib.start(t + 0.25); vib.stop(Math.max(end, t + 0.3));
+  }
   src.start(t, offset);
   src.stop(Math.max(end, t + 0.02));
   orch.voices.add(src);
   orch._addCleanup(src, () => {
-    for (const n of [src, lp, amp, panner]) { if (n) try { n.disconnect(); } catch (e) { /* ya */ } }
+    for (const n of [src, lp, amp, panner, vib, vibG]) { if (n) try { n.disconnect(); } catch (e) { /* ya */ } }
   });
   src.onended = () => { orch.voices.delete(src); orch._clean(src); };
   return end;

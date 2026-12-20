@@ -206,6 +206,35 @@ export function scheduleFx(ctx, out, e, master) {
       a.start(t); b.start(t); a.stop(t + dur + 0.1); b.stop(t + dur + 0.1);
       break;
     }
+    case 'luz': { // el cuadro leído como espectrograma: cada fila es una frecuencia, cada columna un instante,
+      // el brillo es la amplitud (síntesis aditiva, como el sonido de una imagen en un sonógrafo).
+      // Las filas se afinan a la escala de la pieza para que la luz suene dentro de la música.
+      const grid = e.grid || [];
+      const rows = grid.length;
+      if (!rows) break;
+      const scale = e.scale?.length ? e.scale : [0, 2, 4, 5, 7, 9, 11];
+      const pitches = [];
+      for (let m = e.base || 48; pitches.length < rows; m++) if (scale.includes(((m % 12) + 12) % 12)) pitches.push(m);
+      const bus = ctx.createGain(); bus.gain.value = 1;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4000;
+      bus.connect(lp); lp.connect(out);
+      grid.forEach((row, r) => {
+        const midi = pitches[rows - 1 - r]; // arriba de la imagen = agudo
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(midi);
+        const g = ctx.createGain();
+        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        // la luz (luminancia^1,5) en el tiempo, con bordes suaves; los agudos, más bajos (curva de igual sonoridad)
+        const k = 0.011 * (1 - (rows - 1 - r) / rows * 0.45);
+        const curve = new Float32Array(row.length + 2);
+        row.forEach((v, i) => { curve[i + 1] = k * Math.pow(Math.max(0, v), 1.5); });
+        g.gain.setValueAtTime(0, t);
+        g.gain.setValueCurveAtTime(curve, t + 0.01, dur);
+        o.connect(g);
+        if (pan) { pan.pan.value = ((r % 2) ? 1 : -1) * 0.35; g.connect(pan); pan.connect(bus); } else g.connect(bus);
+        o.start(t); o.stop(t + dur + 0.1);
+      });
+      break;
+    }
     default: break;
   }
 }

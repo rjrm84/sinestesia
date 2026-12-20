@@ -66,6 +66,18 @@ const PPAN = {
   crash: 0.35, gong: 0.2, taiko: -0.1, timpani: 0.25, tom: -0.2, shaker: -0.35, riser: 0,
   ...MODERN_PPAN,
 };
+// EQ por familia (hp: paso alto Hz; mud: dB en 300 Hz; pres: dB de presencia): cada sección en su lugar
+const BUS_EQ = {
+  strings: { hp: 35, mud: -1.5, pres: 1, presF: 2500 }, brass: { hp: 45, pres: 1, presF: 2000 },
+  winds: { hp: 110, pres: 1.5, presF: 3200 }, voices: { hp: 90, mud: -2, pres: 1.5, presF: 3500 },
+  keys: { hp: 35, mud: -1.5 }, synth: { hp: 30, mud: -2 }, orchperc: { hp: 25 },
+};
+// Curva de saturación suave (≈ cinta): tanh(k·x)/k tiene ganancia 1 a nivel bajo y sólo redondea los picos
+const SAT_CURVE = (() => {
+  const n = 2048, c = new Float32Array(n), k = 0.9;
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(k * x) / k; }
+  return c;
+})();
 const ORCH_PERC = new Set(['cymbal', 'crash', 'gong', 'timpani', 'taiko', 'riser']);
 
 function defaultPan(inst, midi) {
@@ -171,12 +183,28 @@ export class Orchestra {
     this.revIn.connect(pre); pre.connect(conv); conv.connect(hp); hp.connect(lp);
     lp.connect(this.wet); this.wet.connect(comp);
 
-    // Buses por familia: seco al compresor + envío a la reverb
+    // Saturación de cinta muy suave antes del pegamento: armónicos pares/impares que "unen" la mezcla
+    // (entra a ¼ y sale ×4: la curva cubre hasta 4 veces el nivel pleno sin recortar en seco)
+    const sat = this._gain(0.25);
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = SAT_CURVE;
+    shaper.oversample = '2x';
+    const satOut = this._gain(4);
+    sat.connect(shaper); shaper.connect(satOut); satOut.connect(comp);
+
+    // Buses por familia: EQ propia (sin barro, con presencia) → saturación + envío a la reverb
     this.buses = {};
     for (const fam of Object.keys(SEND)) {
       const b = this._gain(1);
+      let tail = b;
+      const eq = BUS_EQ[fam];
+      if (eq) {
+        if (eq.hp) { const f = this._filter('highpass', eq.hp, 0.7); tail.connect(f); tail = f; }
+        if (eq.mud) { const f = this._filter('peaking', 300, 1, eq.mud); tail.connect(f); tail = f; }
+        if (eq.pres) { const f = this._filter('peaking', eq.presF || 3000, 0.9, eq.pres); tail.connect(f); tail = f; }
+      }
       const s = this._gain(SEND[fam]);
-      b.connect(comp); b.connect(s); s.connect(this.revIn);
+      tail.connect(sat); tail.connect(s); s.connect(this.revIn);
       this.buses[fam] = b;
     }
   }

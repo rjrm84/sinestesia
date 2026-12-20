@@ -13,6 +13,7 @@ export const STYLES = {
   orquesta: { label: 'Orquesta', rubato: 0.12 },
   coro: { label: 'Coro que canta', rubato: 0.2 },
   epico: { label: 'Épico de película', rubato: 0.03 },
+  luz: { label: 'La luz del cuadro (física óptica)', rubato: 0.1 },
 };
 export const STYLE_IDS = Object.keys(STYLES);
 
