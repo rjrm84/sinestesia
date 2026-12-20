@@ -411,7 +411,7 @@ async function startEmotion(record, { seconds, share10 = false, preset } = {}) {
     const seed = (Date.now() / 1000) | 0;
     const movement = (preset ? preset.movement : $('emo-movement').value) || undefined;
     const secs = seconds || preset?.seconds || Number($('emo-seconds').value) || 15;
-    const { tempo, score } = composeFitted(id, { intensity, seconds: secs, seed, movement });
+    const { tempo, score } = composeFitted(id, { intensity, seconds: secs, seed, movement, lead: preset?.lead });
     // Lecturas externas (el clima de un mes): sus eventos sonoros (lluvia, viento, nieve) entran en la pieza
     for (const f of preset?.fx || []) {
       const t = 0.3 + Math.max(0, Math.min(1, f.at || 0)) * score.duration * 0.8;

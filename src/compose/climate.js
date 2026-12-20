@@ -57,21 +57,53 @@ export function seasonOf(month, lat, rain = 0) {
   return { invierno: 'verano', verano: 'invierno', primavera: 'otoño', otoño: 'primavera' }[s];
 }
 
+// El clima es de hoy: suena con géneros actuales (las épocas antiguas quedan para los cuadros)
 const SEASON = {
-  primavera: { emoji: '🌸', movement: 'barroco', why: 'la primavera suena a Vivaldi: cuerdas que brotan' },
-  verano: { emoji: '☀️', movement: 'impresionismo', why: 'el verano es luz que vibra, como Debussy' },
-  otoño: { emoji: '🍂', movement: 'romanticismo', why: 'el otoño es nostalgia romántica' },
-  invierno: { emoji: '❄️', movement: 'renacimiento', why: 'el invierno es quieto y coral, como una capilla' },
+  primavera: { emoji: '🌸', movement: 'folk', why: 'la primavera suena a guitarra acústica y canción que brota' },
+  verano: { emoji: '☀️', movement: 'rock', why: 'el verano suena a pop de ventanas abiertas' },
+  otoño: { emoji: '🍂', movement: 'lofi', why: 'el otoño suena a lo-fi: hojas, café y nostalgia' },
+  invierno: { emoji: '❄️', movement: 'electronica', why: 'el invierno suena a sintetizador amplio y frío, como la noche larga' },
   lluvias: { emoji: '🌧️', movement: 'lofi', why: 'la temporada de lluvias suena a lo-fi junto a la ventana' },
   seca: { emoji: '🌞', movement: 'folk', why: 'la temporada seca suena a guitarra y camino' },
 };
+
+// El color del lugar: un instrumento que suena a ese país sobre el género de la estación
+const REGIONS = [
+  { cc: ['NO', 'SE', 'IS', 'FI', 'DK', 'FO'], lead: 'violin', drone: true, name: 'un violín nórdico (como el Hardanger) sobre un bordón' },
+  { cc: ['IE'], lead: 'bagpipe', drone: true, name: 'una gaita irlandesa' },
+  { cc: ['ES'], lead: 'guitar', name: 'una guitarra española' },
+  { cc: ['PT'], lead: 'guitar', name: 'una guitarra de fado' },
+  { cc: ['FR', 'IT'], lead: 'accordion', name: 'un acordeón de café' },
+  { cc: ['AT', 'DE', 'CH', 'CZ', 'HU'], lead: 'violin', name: 'un violín de vals' },
+  { cc: ['RU', 'UA', 'BY', 'PL'], lead: 'accordion', name: 'un bayán (acordeón del este)' },
+  { cc: ['GR', 'TR', 'CY'], lead: 'dulcimer', name: 'cuerdas pulsadas del Mediterráneo oriental' },
+  { cc: ['EG', 'MA', 'DZ', 'TN', 'SA', 'AE', 'JO', 'LB', 'IR', 'IQ', 'SY', 'QA', 'KW', 'OM', 'IL', 'PS'], lead: 'oboe', drone: true, name: 'un oboe que recuerda al ney y la zurna' },
+  { cc: ['IN', 'PK', 'NP', 'BD', 'LK'], lead: 'sitar', drone: true, name: 'un sitar sobre un bordón' },
+  { cc: ['JP'], lead: 'koto', name: 'un koto japonés' },
+  { cc: ['KR'], lead: 'koto', name: 'un gayageum (cítara coreana)' },
+  { cc: ['CN', 'TW', 'HK', 'MO', 'VN', 'TH'], lead: 'dulcimer', name: 'un yangqin (cítara de Asia)' },
+  { cc: ['MX'], lead: 'trumpet', name: 'una trompeta de mariachi' },
+  { cc: ['CU', 'DO', 'PR'], lead: 'trumpet', name: 'una trompeta del Caribe' },
+  { cc: ['AR', 'UY'], lead: 'accordion', name: 'un bandoneón de tango' },
+  { cc: ['BR'], lead: 'guitar', name: 'una guitarra de bossa nova' },
+  { cc: ['PE', 'BO', 'EC', 'CL'], lead: 'panflute', name: 'una zampoña andina' },
+  { cc: ['CO', 'VE', 'PA'], lead: 'accordion', name: 'un acordeón de vallenato' },
+  { cc: ['US', 'CA'], lead: 'sax', name: 'un saxo de blues' },
+  { cc: ['GB'], lead: 'guitar', name: 'una guitarra de pub británico' },
+  { cc: ['NG', 'GH', 'SN', 'ML', 'KE', 'TZ', 'ZA', 'CI', 'CM', 'ET', 'UG', 'JM', 'HT'], lead: 'marimba', name: 'una marimba' },
+];
+/** Instrumento que da el color del país (código ISO de dos letras) o null. */
+export function regionFlavor(cc) {
+  const c = String(cc || '').toUpperCase();
+  return REGIONS.find((r) => r.cc.includes(c)) || null;
+}
 
 /**
  * Lectura musical de un mes.
  * @param {object} c  promedios del mes (monthlyFromDaily)
  * @param {{lat?: number, city?: string}} where
  */
-export function readMonth(c, { lat = 40, city = '' } = {}) {
+export function readMonth(c, { lat = 40, city = '', countryCode = '' } = {}) {
   const sunFrac = c.daylight > 0 ? clamp(c.sun / c.daylight) : 0.5;
   const T = c.tmean;
   const season = seasonOf(c.month, lat, c.rain);
@@ -97,12 +129,15 @@ export function readMonth(c, { lat = 40, city = '' } = {}) {
   if (T <= 1) fx.push({ kind: 'grains', at: 0.2, dur: Math.round(seconds * 0.6) }); // nieve, cristales de hielo
   if (sunFrac > 0.55) fx.push({ kind: 'bell', at: 0.15, midi: 84 }); // el sol asoma
   if (emotion === 'miedo') fx.push({ kind: 'impact', at: 0.5 }); // un trueno
+  const flavor = regionFlavor(countryCode);
+  if (flavor?.drone) fx.push({ kind: 'drone', at: 0, dur: seconds });
+  if (flavor) why += `, con ${flavor.name}`;
   const r1 = (x) => (Number.isFinite(x) ? Math.round(x) : '–');
   const where = city ? `${city} en ${monthName(c.month)}` : `${monthName(c.month)[0].toUpperCase()}${monthName(c.month).slice(1)}`;
   const text = `${where}: ${r1(c.tmin)}–${r1(c.tmax)} °C, ${r1(c.sun)} h de sol de ${r1(c.daylight)} h de luz, ` +
     `${c.rain >= 0.5 ? `${c.rain.toFixed(1)} mm de lluvia al día (llueve ${Math.round(c.wetDays * 100)} % de los días)` : 'casi sin lluvia'}, ` +
     `viento de ${r1(c.wind)} km/h. Suena a ${season} ${S.emoji}: ${why}.`;
-  return { month: c.month, season, emoji: S.emoji, emotion, movement, intensity, seconds, fx, text, title: `${where[0].toUpperCase()}${where.slice(1)}`, sunFrac };
+  return { month: c.month, season, emoji: S.emoji, emotion, movement, lead: flavor?.lead, intensity, seconds, fx, text, title: `${where[0].toUpperCase()}${where.slice(1)}`, sunFrac };
 }
 
 /** Color de un mes para el calendario: temperatura (azul → rojo) y sol (luz). */

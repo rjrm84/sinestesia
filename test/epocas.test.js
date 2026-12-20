@@ -58,12 +58,13 @@ describe('sin época elegida, la música es la de siempre', () => {
   it('Automático produce exactamente la misma partitura que antes', () => {
     // huellas de la partitura afinada (melodía en el compás y siguiendo al acorde; determinista: semilla 1)
     // (la marca «mel» de la melodía es sólo para la interpretación: no cambia ninguna nota)
+    // (diciembre 2026: la guardia armónica corrige las notas sostenidas que quedaban a medio tono del acorde)
     const hash = (evs) => hash0(evs.map(({ mel, ...e }) => e));
-    expect(hash(piece('alegria').score.events)).toBe(261120395);
-    expect(hash(piece('tristeza').score.events)).toBe(2963466315);
-    expect(hash(piece('ira').score.events)).toBe(199792034);
-    expect(hash(piece('alegria', 'barroco').score.events)).toBe(3026709914);
-    expect(hash(piece('calma', 'impresionismo').score.events)).toBe(945072141);
+    expect(hash(piece('alegria').score.events)).toBe(1321244045);
+    expect(hash(piece('tristeza').score.events)).toBe(496689032);
+    expect(hash(piece('ira').score.events)).toBe(3277684050);
+    expect(hash(piece('alegria', 'barroco').score.events)).toBe(3983484040);
+    expect(hash(piece('calma', 'impresionismo').score.events)).toBe(1780618515);
   });
 });
 

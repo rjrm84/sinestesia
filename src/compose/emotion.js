@@ -187,6 +187,7 @@ export function chordScale(scale, root, intervals) {
     const pc = m % 12;
     if (pcs.includes(pc)) return true;
     if (pcs.includes((pc + 11) % 12)) return false; // medio tono arriba de una nota del acorde
+    if (pcs.includes((pc + 1) % 12)) return false; // medio tono abajo: sostenida contra el acorde suena desafinada
     if (third != null && Math.min((pc - third + 12) % 12, (third - pc + 12) % 12) === 1) return false; // pegada a la tercera
     return true;
   });
@@ -329,13 +330,16 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
   let prevMel = 72 + (tn % 12) - 12;
   let prevVoicing = null;
   const timeline = [];
+  const secPcs = []; // notas de cada acorde, para la guardia armónica
   sections.forEach((sec, i) => {
     const eid = sec.emotion && EMOTIONS[sec.emotion] ? sec.emotion : emotion;
     const e = EMOTIONS[eid] || base;
     const minor = isMinorMode(e.mode);
     // Las emociones de modo fuerte (frigio del miedo, menor armónico de la ira, lidio de la incertidumbre,
     // dórico del misterio) conservan su modo aunque la tonalidad o la época impongan otro: es su firma audible
-    const strongMode = sec.emotion && ['miedo', 'ira', 'incertidumbre', 'misterio'].includes(eid);
+    // …pero sólo cuando ese modo también arma los acordes: si la tonalidad la pone el cuadro (forcedMode) o la
+    // armonía la pone la época, la melodía usa esa misma escala (si no, la flauta tocaba Re lidio sobre Sol menor)
+    const strongMode = sec.emotion && ['miedo', 'ira', 'incertidumbre', 'misterio'].includes(eid) && !forcedMode && !M;
     const melMode = strongMode ? e.mode : (forcedMode || (M ? M.mode[minor ? 'minor' : 'major'] : e.mode));
     const shift = sec.shift || 0;
     const name = sec.chordName || chordName(tn + shift, sec.chord, flats);
@@ -348,6 +352,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     const beat = beat0 * stretch;
     const dur = sec.beats * beat;
     timeline.push({ t, dur, name, level: L, emotion: eid, movement });
+    secPcs.push({ t, end: t + dur, pcs: intervals.map((iv) => (((root + iv) % 12) + 12) % 12) });
     const feel = M ? feelFor(movement, eid) : null;
 
     // 1) Armonía: voces cerradas con conducción suave; quintas abiertas en medieval/gótico; cluster en expresionismo
@@ -891,6 +896,7 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
     t += beat * 5;
   }
 
+  harmonicGuard(ev, secPcs);
   return { events: ev, duration: t + 2.5, timeline, tempo };
 }
 
@@ -898,17 +904,55 @@ export function compose({ emotion, sections, tempo, tonic, mode: forcedMode, mov
  * Partitura que dura lo pedido (±1,5 s) también en piezas cortas: compone y, si el final
  * y la cola la alargan, recorta compases. Para Reels de 10–15 s.
  */
-export function composeFitted(id, { intensity = 0.8, seconds = 15, seed = 1, movement } = {}) {
+export function composeFitted(id, { intensity = 0.8, seconds = 15, seed = 1, movement, lead } = {}) {
   let target = seconds;
   let out;
   for (let k = 0; k < 6; k++) {
     const { tempo, sections } = emotionSections(id, { intensity, seconds: target, seed, movement });
-    const score = compose({ emotion: id, sections, tempo, seed, movement });
+    const score = compose({ emotion: id, sections, tempo, seed, movement, lead });
     out = { tempo, sections, score };
     if (seconds >= 24 || score.duration <= seconds + 1.5 || sections.length <= 2) break;
     target -= Math.max(1, score.duration - seconds) * 0.8;
   }
   return out;
+}
+
+const semi = (a, b) => { const d = (((a - b) % 12) + 12) % 12; return d === 1 || d === 11; };
+/**
+ * Guardia armónica: nada que se sostenga puede quedar a medio tono del acorde que suena.
+ *  1) una nota de acompañamiento que sigue sonando cuando cambia el acorde se corta en el cambio si choca;
+ *  2) una nota sostenida (≥ 0,6 s) de textura que no es del acorde y roza una del acorde va a la más cercana;
+ *  3) una nota larga de la melodía que roza algo que suena (y no es del acorde) baja o sube a una nota del acorde.
+ * Las notas de paso cortas quedan: son color, no desafinación. (Durero: la flauta ya no choca con el laúd.)
+ */
+export function harmonicGuard(ev, secs) {
+  if (!secs.length) return ev;
+  const secAt = (t) => { let k = secs.length - 1; while (k > 0 && t < secs[k].t - 1e-6) k--; return t >= secs[0].t - 1e-6 ? secs[k] : null; };
+  const near = (m, pcs) => { let best = m, bd = 99; for (let d = -2; d <= 2; d++) if (pcs.includes((((m + d) % 12) + 12) % 12) && Math.abs(d) < bd) { bd = Math.abs(d); best = m + d; } return best; };
+  for (const e of ev) {
+    if (e.k !== 'n' || e.mel) continue;
+    const s = secAt(e.t);
+    if (!s) continue;
+    const pc = ((e.midi % 12) + 12) % 12;
+    // 2) textura sostenida fuera del acorde y pegada a él
+    if (e.dur >= 0.6 && !s.pcs.includes(pc) && s.pcs.some((c) => semi(pc, c))) e.midi = near(e.midi, s.pcs);
+    // 1) se corta al entrar a un acorde con el que choca
+    const end = e.t + e.dur;
+    for (const n of secs) {
+      if (n.t <= e.t + 1e-6 || n.t >= end - 0.05) continue;
+      if (!n.pcs.includes(((e.midi % 12) + 12) % 12) && n.pcs.some((c) => semi(e.midi, c))) { e.dur = Math.max(0.05, n.t - e.t + 0.04); break; }
+    }
+  }
+  // 3) melodía larga contra lo que suena
+  const acc = ev.filter((e) => e.k === 'n' && !e.mel).sort((a, b) => a.t - b.t);
+  for (const m of ev) {
+    if (m.k !== 'n' || !m.mel || m.dur < 0.25) continue;
+    const s = secAt(m.t);
+    if (!s || s.pcs.includes(((m.midi % 12) + 12) % 12)) continue;
+    const hit = acc.some((o) => o.t <= m.t + 0.02 && o.t + o.dur > m.t + 0.12 && o.inst !== m.inst && semi(m.midi, o.midi));
+    if (hit) m.midi = near(m.midi, s.pcs);
+  }
+  return ev;
 }
 
 /** Programa una partitura en una Orchestra (en vivo o en OfflineAudioContext). */
