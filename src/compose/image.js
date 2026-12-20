@@ -180,11 +180,55 @@ const GENRE_RULES = {
 };
 
 /**
+ * Qué hay en la imagen, a grandes rasgos y sin IA: cielo, mar, vegetación, arena, nieve, atardecer, noche de
+ * ciudad, personas. Se mira el color por franjas (arriba = cielo, abajo = suelo o agua).
+ * → { tags: [{ id, label, w }], bias: { [genero]: +puntos } } — el sesgo empuja el género hacia lo que la foto muestra.
+ */
+export function readScene(color, f = {}) {
+  const { data: d, width: W, height: H } = color;
+  let sky = 0, top = 0, water = 0, bottom = 0, green = 0, sand = 0, snow = 0, sunset = 0, lights = 0, dark = 0;
+  const n = W * H;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), v = mx / 255, s = mx ? (mx - mn) / mx : 0;
+    let h = 0;
+    if (mx !== mn) { h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h *= 60; }
+    const blue = s > 0.18 && h >= 190 && h <= 250 && v > 0.35;
+    const upper = y < H / 3, lower = y > H / 2;
+    if (upper) { top++; if (blue || (s < 0.12 && v > 0.8)) sky++; if (s > 0.35 && v > 0.45 && (h <= 45 || h >= 330)) sunset++; }
+    if (lower) { bottom++; if (blue || (s > 0.2 && h > 170 && h < 200 && v > 0.3)) water++; if (s > 0.15 && s < 0.5 && v > 0.6 && h >= 25 && h <= 55) sand++; }
+    if (s > 0.2 && h >= 70 && h <= 160 && v > 0.15) green++;
+    if (s < 0.1 && v > 0.82) snow++;
+    if (v < 0.18) dark++;
+    else if (v > 0.7 && s > 0.25) lights++;
+  }
+  const fr = { sky: sky / Math.max(1, top), sunset: sunset / Math.max(1, top), water: water / Math.max(1, bottom), sand: sand / Math.max(1, bottom), green: green / n, snow: snow / n, dark: dark / n, lights: lights / n };
+  const tags = [];
+  const add = (id, label, w) => { if (w > 0) tags.push({ id, label, w: +w.toFixed(2) }); };
+  add('playa', 'playa o costa', Math.min(fr.water, Math.max(fr.sand, fr.sky)) > 0.12 ? fr.water : 0);
+  add('verde', 'naturaleza verde', fr.green > 0.22 ? fr.green : 0);
+  add('nieve', 'nieve o niebla', fr.snow > 0.3 ? fr.snow : 0);
+  add('atardecer', 'atardecer', fr.sunset > 0.3 ? fr.sunset : 0);
+  add('noche', 'noche con luces', fr.dark > 0.45 && (fr.lights > 0.004 || (f.neon || 0) > 0.008) ? fr.dark : 0);
+  add('cielo', 'cielo abierto', fr.sky > 0.45 ? fr.sky : 0);
+  // la arena y la madera tienen color de piel: con mucha arena abajo no se cuentan personas
+  add('gente', 'personas', (f.skin || 0) > 0.04 && (f.skin || 0) < 0.45 && fr.sand < 0.25 ? f.skin * 4 : 0);
+  tags.sort((a, b) => b.w - a.w);
+  const B = { playa: { reggaeton: 0.22, kpop: 0.06 }, verde: { folk: 0.2 }, nieve: { lofi: 0.16, electronica: 0.08 },
+    atardecer: { lofi: 0.14, jazz: 0.06 }, noche: { electronica: 0.18, hiphop: 0.1 }, cielo: { folk: 0.06, rock: 0.06 }, gente: { rock: 0.08, kpop: 0.06 } };
+  const bias = {};
+  for (const t of tags) for (const [g, k] of Object.entries(B[t.id])) bias[g] = (bias[g] || 0) + k * Math.min(1, 0.5 + t.w);
+  // una foto (grano fino) rara vez es "clásica": la orquesta queda para cuadros y fotos antiguas en blanco y negro
+  if (f.photo && (f.saturation ?? 0.3) > 0.12) bias.clasica = (bias.clasica || 0) - 0.12;
+  return { tags, bias, fractions: fr };
+}
+
+/**
  * Género musical de un cuadro por puntuación difusa de sus rasgos (función pura).
  * features: el objeto de imageFeatures(); faltantes cuentan como neutros.
  * → { id, label, confidence 0..1, scores: { [genero]: 0..1 }, people: bool }
  */
-export function genreFromImageFeatures(features = {}) {
+export function genreFromImageFeatures(features = {}, bias = {}) {
   const f = {
     saturation: 0.3, luminance: 0.5, lumRange: 0.5, contrast: 0.2, edgeDensity: 0.12, diagonal: 0.25, horizontal: 0.25, vertical: 0.25,
     colors: 10, symmetry: 0.5, balance: 0.5, warmth: 0, skin: 0, neon: 0, amber: 0, roughness: 0.02, flatness: 0.3, ...features,
@@ -193,7 +237,7 @@ export function genreFromImageFeatures(features = {}) {
   for (const [id, rule] of Object.entries(GENRE_RULES)) {
     const terms = rule(f);
     const w = terms.reduce((a, [k]) => a + k, 0);
-    scores[id] = +(terms.reduce((a, [k, x]) => a + k * (Number.isFinite(x) ? x : 0), 0) / w).toFixed(3);
+    scores[id] = +(terms.reduce((a, [k, x]) => a + k * (Number.isFinite(x) ? x : 0), 0) / w + (bias[id] || 0)).toFixed(3);
   }
   const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
   const [id, top] = ranked[0];
@@ -312,8 +356,11 @@ export function analyzePainting(img) {
   else era = meanL < 0.45 ? 'romanticismo' : 'neoclasicismo';
 
   // Género musical: rasgos de la imagen (160 px en color, 256×256 para bordes) y puntuación difusa
-  const features = imageFeatures(pixels(img, 160), pixels(img, 256, true));
-  const genre = genreFromImageFeatures(features);
+  const small = pixels(img, 160);
+  const features = imageFeatures(small, pixels(img, 256, true));
+  const scene = readScene(small, features);
+  const genre = genreFromImageFeatures(features, scene.bias);
+  const seen = scene.tags.slice(0, 3).map((t) => t.label);
   const movement = movementForGenre(genre.id, era);
 
   return {
@@ -322,8 +369,8 @@ export function analyzePainting(img) {
     movement, era,
     genre: { id: genre.id, label: genre.label, confidence: genre.confidence, scores: genre.scores },
     people: genre.people,
-    features,
-    reading: `Predomina un matiz de ${Math.round(hue)}°, luz media ${(meanL * 100).toFixed(0)}% y saturación ${(meanS * 100).toFixed(0)}%. ` +
+    features, scene: scene.tags,
+    reading: `${seen.length ? `Veo ${seen.length > 1 ? `${seen.slice(0, -1).join(', ')} y ${seen.at(-1)}` : seen[0]}. ` : ''}Predomina un matiz de ${Math.round(hue)}°, luz media ${(meanL * 100).toFixed(0)}% y saturación ${(meanS * 100).toFixed(0)}%. ` +
       `Eso sugiere ${keyName} a ${tempo} BPM. Por su color, contraste y líneas suena a ${genre.label.toLowerCase()}` +
       `${genre.id === 'clasica' ? `, en el lenguaje de su época (${era})` : ''}${genre.people ? ', con una melodía para cantar (hay figuras humanas)' : ''}.`,
     tempo, key: keyName, mode,

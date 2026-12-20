@@ -17,7 +17,7 @@ async function json(url) {
 export async function geocode(name) {
   const u = `https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name, count: '6', language: 'es', format: 'json' })}`;
   const d = await json(u);
-  return (d.results || []).map((r) => ({ name: r.name, admin: r.admin1 || '', country: r.country || '', lat: r.latitude, lon: r.longitude }));
+  return (d.results || []).map((r) => ({ name: r.name, admin: r.admin1 || '', country: r.country || '', countryCode: r.country_code || '', lat: r.latitude, lon: r.longitude }));
 }
 
 /** Promedios por mes de los últimos tres años completos (se guardan en el dispositivo). */
@@ -62,7 +62,7 @@ export function initClimate({ status, play }) {
     $('clima-title').hidden = false;
     $('clima-title').textContent = place ? `El año de ${place.name}${place.country ? ` (${place.country})` : ''}` : 'Un año templado (sin ciudad)';
     $('clima-year').innerHTML = months.map((c) => {
-      const r = readMonth(c, { lat: place?.lat ?? 40, city: place?.name });
+      const r = readMonth(c, { lat: place?.lat ?? 40, city: place?.name, countryCode: place?.countryCode });
       return `<button type="button" class="clima-month" role="radio" aria-checked="false" data-m="${c.month}" style="--mc:${monthColor(c)}">
         <span class="mm">${esc(monthName(c.month).slice(0, 3))}</span><span class="me" aria-hidden="true">${r.emoji}</span>
         <span class="mt">${Number.isFinite(c.tmean) ? Math.round(c.tmean) : '–'}°</span><span class="sr-only">${esc(EMOTIONS[r.emotion].label)}</span></button>`;
@@ -73,7 +73,7 @@ export function initClimate({ status, play }) {
 
   function pick(m) {
     const c = S.months[m];
-    S.sel = readMonth(c, { lat: S.place?.lat ?? 40, city: S.place?.name });
+    S.sel = readMonth(c, { lat: S.place?.lat ?? 40, city: S.place?.name, countryCode: S.place?.countryCode });
     $('clima-year').querySelectorAll('.clima-month').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.m) === m)));
     const r = S.sel;
     $('clima-reading').hidden = false;

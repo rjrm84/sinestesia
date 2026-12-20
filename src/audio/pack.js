@@ -116,6 +116,9 @@ export function route(inst, midi, dur) {
     case 'flute': case 'oboe': case 'clarinet': case 'bassoon': case 'piccolo':
     case 'harp': case 'piano': case 'marimba':
       return [{ id: inst, db: 0 }];
+    // la flauta dulce y el laúd del soundfont General MIDI sonaban a MIDI: van a la flauta y el arpa grabadas
+    case 'recorder': return [{ id: 'flute', db: -2 }];
+    case 'lute': return [{ id: 'harp', db: -2 }];
     case 'glockenspiel': return [{ id: 'glock', db: 0 }];
     case 'timpaniM': return [{ id: 'timp', db: 0 }];
     default: return null;
